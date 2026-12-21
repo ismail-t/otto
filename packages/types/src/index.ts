@@ -1,0 +1,323 @@
+/**
+ * Shared types and constants for the widget, API, worker and dashboard.
+ *
+ * This entry point must stay free of runtime dependencies (no zod), so the
+ * widget can import it without growing its bundle. Zod schemas live in
+ * `@otto/types/schemas`.
+ */
+
+// ---------------------------------------------------------------------------
+// Enumerations
+// ---------------------------------------------------------------------------
+
+/** W-06 */
+export const FEEDBACK_TYPES = ['bug', 'idea', 'question', 'praise'] as const;
+export type FeedbackType = (typeof FEEDBACK_TYPES)[number];
+
+/** Who chose the feedback type: the reporter in the widget, or the AI (W-06). */
+export const TYPE_SOURCES = ['user', 'ai'] as const;
+export type TypeSource = (typeof TYPE_SOURCES)[number];
+
+/**
+ * D-01 statuses, plus `processing` (pipeline running) and `failed`
+ * (the pipeline gave up; shown to the triager as "needs triage").
+ */
+export const SUBMISSION_STATUSES = [
+  'new',
+  'processing',
+  'needs_info',
+  'sent_to_linear',
+  'merged',
+  'ignored',
+  'failed',
+] as const;
+export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
+
+export const SUBMISSION_SOURCES = ['manual', 'friction', 'moment'] as const;
+export type SubmissionSource = (typeof SUBMISSION_SOURCES)[number];
+
+/** Severity rubric (A-03). */
+export const SEVERITIES = ['critical', 'high', 'medium', 'low'] as const;
+export type Severity = (typeof SEVERITIES)[number];
+
+/** Linear priority values: 0 none, 1 urgent, 2 high, 3 medium, 4 low. */
+export const SEVERITY_TO_LINEAR_PRIORITY = {
+  critical: 1,
+  high: 2,
+  medium: 3,
+  low: 4,
+} as const satisfies Record<Severity, number>;
+
+export const SENTIMENTS = ['positive', 'neutral', 'negative'] as const;
+export type Sentiment = (typeof SENTIMENTS)[number];
+
+/** D-06 */
+export const MEMBER_ROLES = ['owner', 'admin', 'member'] as const;
+export type MemberRole = (typeof MEMBER_ROLES)[number];
+
+/** How a submission relates to a Linear issue. */
+export const LINEAR_LINK_KINDS = [
+  /** Otto created the issue for this submission (L-02). */
+  'created',
+  /** Merged into an existing issue as a Customer Request (L-03). */
+  'merged',
+  /** New issue labelled possible-duplicate, linked as related to the closest match. */
+  'related',
+] as const;
+export type LinearLinkKind = (typeof LINEAR_LINK_KINDS)[number];
+
+/** Linear workflow state types. */
+export const LINEAR_STATE_TYPES = [
+  'triage',
+  'backlog',
+  'unstarted',
+  'started',
+  'completed',
+  'canceled',
+] as const;
+export type LinearStateType = (typeof LINEAR_STATE_TYPES)[number];
+
+export const LINEAR_CONNECTION_STATUSES = ['active', 'revoked', 'error'] as const;
+export type LinearConnectionStatus = (typeof LINEAR_CONNECTION_STATUSES)[number];
+
+export const PROMPT_RULE_KINDS = ['friction', 'moment'] as const;
+export type PromptRuleKind = (typeof PROMPT_RULE_KINDS)[number];
+
+/** P-06. No outcome recorded means the prompt was shown and ignored. */
+export const PROMPT_OUTCOMES = ['answered', 'dismissed', 'muted'] as const;
+export type PromptOutcome = (typeof PROMPT_OUTCOMES)[number];
+
+/** P-01 (core) and P-02 (extended). */
+export const FRICTION_KINDS = [
+  'rage_click',
+  'repeated_error',
+  'failed_request_after_action',
+  'dead_click',
+  'form_abandon',
+  'navigation_loop',
+  'long_idle',
+] as const;
+export type FrictionKind = (typeof FRICTION_KINDS)[number];
+
+export const NOTIFICATION_CHANNELS = ['in_app', 'email'] as const;
+export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
+
+export const NOTIFICATION_KINDS = [
+  /** N-03 */
+  'receipt',
+  /** N-02 */
+  'resolved',
+  /** An `@reporter` question from a Linear comment. */
+  'reporter_question',
+] as const;
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+
+export const NOTIFICATION_STATUSES = ['pending', 'sent', 'seen', 'failed'] as const;
+export type NotificationStatus = (typeof NOTIFICATION_STATUSES)[number];
+
+export const ACTOR_TYPES = ['user', 'system', 'linear'] as const;
+export type ActorType = (typeof ACTOR_TYPES)[number];
+
+// ---------------------------------------------------------------------------
+// Capture limits (C-05, C-06, C-07)
+// ---------------------------------------------------------------------------
+
+export const CAPTURE_LIMITS = {
+  consoleEntries: 50,
+  networkEntries: 20,
+  trailActions: 30,
+  slowRequestMs: 3000,
+  textMaxLength: 5000,
+  elementTextMaxLength: 200,
+  stackMaxLength: 4000,
+} as const;
+
+// ---------------------------------------------------------------------------
+// Evidence captured by the widget
+//
+// Privacy rule: none of these shapes has a field for typed input values,
+// password contents, or request/response bodies. The zod schemas are strict,
+// so a payload that tries to send one is rejected.
+// ---------------------------------------------------------------------------
+
+export interface BoundingBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** C-03 */
+export interface ElementInfo {
+  selector: string;
+  xpath?: string;
+  /** Visible text, truncated. Never the value of an input. */
+  text?: string;
+  tagName: string;
+  boundingBox: BoundingBox;
+  /** React or Vue component name, when detectable. */
+  componentName?: string;
+}
+
+/** C-04 */
+export interface EnvInfo {
+  url: string;
+  route?: string;
+  title?: string;
+  browser?: string;
+  browserVersion?: string;
+  os?: string;
+  viewport: { width: number; height: number };
+  pixelRatio: number;
+  locale?: string;
+  timezone?: string;
+  appVersion?: string;
+}
+
+/** C-05 */
+export interface ConsoleEntry {
+  level: 'error' | 'warn';
+  message: string;
+  stack?: string;
+  /** Unhandled exception or promise rejection rather than a console call. */
+  unhandled?: boolean;
+  at: string;
+}
+
+/** C-06. Query values are scrubbed; bodies are never captured. */
+export interface NetworkEntry {
+  method: string;
+  url: string;
+  /** 0 when the request failed before a response (network error, CORS). */
+  status: number;
+  durationMs: number;
+  at: string;
+}
+
+/** C-07. Typed values are never recorded. */
+export type TrailAction =
+  | { kind: 'click'; selector: string; text?: string; at: string }
+  | { kind: 'route_change'; from?: string; to: string; at: string }
+  | { kind: 'form_submit'; selector: string; at: string }
+  | { kind: 'scroll_bottom'; url: string; at: string };
+
+/** C-02 (Should). Coordinates are relative to the screenshot. */
+export type Annotation =
+  | { kind: 'arrow'; from: [number, number]; to: [number, number]; color?: string }
+  | { kind: 'box'; box: BoundingBox; color?: string }
+  | { kind: 'freehand'; points: [number, number][]; color?: string }
+  | { kind: 'text'; at: [number, number]; text: string; color?: string }
+  | { kind: 'blur'; box: BoundingBox };
+
+/** C-11 (Should). Points at an object in file storage, never a signed URL. */
+export interface AttachmentRef {
+  key: string;
+  contentType: string;
+  sizeBytes: number;
+  name?: string;
+}
+
+// ---------------------------------------------------------------------------
+// identify() (C-08)
+// ---------------------------------------------------------------------------
+
+export type Traits = Record<string, string | number | boolean | null>;
+
+export interface IdentifyUser {
+  id: string;
+  name?: string;
+  email?: string;
+  /** ISO 8601 date. */
+  signedUpAt?: string;
+  traits?: Traits;
+}
+
+export interface IdentifyAccount {
+  id: string;
+  /** Company name. */
+  name?: string;
+  plan?: string;
+  /** Monthly recurring revenue in minor units (cents). */
+  mrrCents?: number;
+  /** ISO 4217 code. */
+  currency?: string;
+  traits?: Traits;
+}
+
+// ---------------------------------------------------------------------------
+// AI output
+// ---------------------------------------------------------------------------
+
+/**
+ * A reproduction step must cite where it came from: an action in the trail
+ * (by index) or words in the report. The AI may not invent steps.
+ */
+export interface ReproStep {
+  text: string;
+  source: { kind: 'trail'; index: number } | { kind: 'report'; quote: string };
+}
+
+/** P-07: a follow-up question asked in the widget and the reporter's answer. */
+export interface Followup {
+  question: string;
+  answer?: string;
+  askedAt: string;
+  answeredAt?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Settings stored as jsonb
+// ---------------------------------------------------------------------------
+
+export interface WorkspaceSettings {
+  /** Tell reporters when their issue is canceled or marked duplicate. */
+  notifyOnCanceled?: boolean;
+  /** Prefix that turns a Linear comment into a question to the reporter. */
+  reporterMentionPrefix?: string;
+}
+
+/** W-03, W-05 */
+export interface Branding {
+  brandColor?: string;
+  logoKey?: string;
+  theme?: 'light' | 'dark' | 'auto';
+  launcher?: {
+    position?: 'bottom-right' | 'bottom-left';
+    label?: string;
+    hidden?: boolean;
+  };
+  strings?: Record<string, string>;
+}
+
+/** Masked in screenshots and never captured in the trail. */
+export interface PrivacyMasks {
+  selectors: string[];
+}
+
+/** P-06 */
+export interface PromptSettings {
+  enabled: boolean;
+  maxPerSession: number;
+  maxPerUserDays: number;
+  dismissCooldownDays: number;
+  /** URL patterns where proactive prompts never show. `*` matches anything. */
+  urlBlocklist: string[];
+}
+
+export const DEFAULT_PROMPT_SETTINGS: PromptSettings = {
+  enabled: true,
+  maxPerSession: 1,
+  maxPerUserDays: 7,
+  dismissCooldownDays: 30,
+  urlBlocklist: ['*/checkout*', '*/payment*'],
+};
+
+/** P-05. Kept loose until the rule engine is built in milestone 7. */
+export interface PromptConditions {
+  urlPatterns?: string[];
+  event?: string;
+  frictionKinds?: FrictionKind[];
+  userTraits?: Traits;
+  accountTraits?: Traits;
+  minOccurrences?: number;
+}

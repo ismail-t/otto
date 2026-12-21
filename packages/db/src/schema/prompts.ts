@@ -1,0 +1,114 @@
+import {
+  FRICTION_KINDS,
+  type FrictionKind,
+  PROMPT_OUTCOMES,
+  PROMPT_RULE_KINDS,
+  type PromptConditions,
+} from '@otto/types';
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  real,
+  text,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { oneOf, primaryId, sameWorkspaceFk, timestamps, tstz } from './_helpers';
+import { reporters } from './reporters';
+import { projects, workspaceRef } from './tenancy';
+
+/** P-05. Archive rules instead of deleting them, so prompt history stays intact. */
+export const promptRules = pgTable(
+  'prompt_rules',
+  {
+    id: primaryId(),
+    workspaceId: workspaceRef(),
+    projectId: uuid('project_id').notNull(),
+    name: text('name').notNull(),
+    kind: text('kind', { enum: PROMPT_RULE_KINDS }).notNull(),
+    conditions: jsonb('conditions').$type<PromptConditions>().notNull().default({}),
+    question: text('question').notNull(),
+    sampleRate: real('sample_rate').notNull().default(1),
+    delayMs: integer('delay_ms').notNull().default(0),
+    active: boolean('active').notNull().default(true),
+    archivedAt: tstz('archived_at'),
+    ...timestamps(),
+  },
+  (t) => [
+    unique('prompt_rules_workspace_id_id_unique').on(t.workspaceId, t.id),
+    sameWorkspaceFk('prompt_rules_project_fk', t.workspaceId, t.projectId, projects).onDelete(
+      'cascade',
+    ),
+    oneOf('prompt_rules_kind_check', t.kind, PROMPT_RULE_KINDS),
+    check('prompt_rules_sample_rate_check', sql`${t.sampleRate} >= 0 and ${t.sampleRate} <= 1`),
+    check('prompt_rules_delay_check', sql`${t.delayMs} >= 0`),
+  ],
+);
+
+/** A proactive prompt that was shown, and what the user did with it (P-06). */
+export const promptEvents = pgTable(
+  'prompt_events',
+  {
+    id: primaryId(),
+    workspaceId: workspaceRef(),
+    projectId: uuid('project_id').notNull(),
+    ruleId: uuid('rule_id'),
+    reporterId: uuid('reporter_id'),
+    anonymousId: text('anonymous_id'),
+    url: text('url').notNull(),
+    frictionKind: text('friction_kind', { enum: FRICTION_KINDS }).$type<FrictionKind>(),
+    shownAt: tstz('shown_at').notNull().defaultNow(),
+    outcome: text('outcome', { enum: PROMPT_OUTCOMES }),
+    outcomeAt: tstz('outcome_at'),
+    ...timestamps(),
+  },
+  (t) => [
+    unique('prompt_events_workspace_id_id_unique').on(t.workspaceId, t.id),
+    sameWorkspaceFk('prompt_events_project_fk', t.workspaceId, t.projectId, projects).onDelete(
+      'cascade',
+    ),
+    sameWorkspaceFk('prompt_events_rule_fk', t.workspaceId, t.ruleId, promptRules),
+    sameWorkspaceFk('prompt_events_reporter_fk', t.workspaceId, t.reporterId, reporters).onDelete(
+      'cascade',
+    ),
+    oneOf('prompt_events_outcome_check', t.outcome, PROMPT_OUTCOMES),
+    oneOf('prompt_events_friction_kind_check', t.frictionKind, FRICTION_KINDS),
+    index('prompt_events_reporter_shown_idx').on(t.reporterId, t.shownAt),
+    index('prompt_events_anonymous_shown_idx').on(t.projectId, t.anonymousId, t.shownAt),
+  ],
+);
+
+/**
+ * Friction hotspots by page and element, logged even when no prompt shows.
+ * One row per (project, kind, url, selector), upserted with a running count.
+ */
+export const frictionSignals = pgTable(
+  'friction_signals',
+  {
+    id: primaryId(),
+    workspaceId: workspaceRef(),
+    projectId: uuid('project_id').notNull(),
+    kind: text('kind', { enum: FRICTION_KINDS }).notNull(),
+    /** Normalised URL path, query stripped. */
+    url: text('url').notNull(),
+    /** Empty string when the signal is not tied to an element. */
+    selector: text('selector').notNull().default(''),
+    count: integer('count').notNull().default(1),
+    firstSeenAt: tstz('first_seen_at').notNull().defaultNow(),
+    lastSeenAt: tstz('last_seen_at').notNull().defaultNow(),
+    ...timestamps(),
+  },
+  (t) => [
+    unique('friction_signals_key_unique').on(t.projectId, t.kind, t.url, t.selector),
+    sameWorkspaceFk('friction_signals_project_fk', t.workspaceId, t.projectId, projects).onDelete(
+      'cascade',
+    ),
+    oneOf('friction_signals_kind_check', t.kind, FRICTION_KINDS),
+    check('friction_signals_count_check', sql`${t.count} > 0`),
+  ],
+);

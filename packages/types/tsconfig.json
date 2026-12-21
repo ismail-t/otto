@@ -1,0 +1,4 @@
+{
+  "extends": "@otto/config/tsconfig.base.json",
+  "include": ["src", "test"]
+}
