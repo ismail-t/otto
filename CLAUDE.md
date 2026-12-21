@@ -1,0 +1,55 @@
+# Otto
+
+Otto is an embeddable, proactive user-feedback widget for SaaS products and websites. It captures what users say plus what they were doing, uses AI to turn each report into a clean, deduplicated Linear issue (or a Customer Request on an existing one), and tells the user when it's fixed.
+
+**The full spec is `docs/PRD.md`. Read it before starting any milestone.** Requirement IDs (W-01, C-05, L-03 …) come from there.
+
+## Decisions
+
+- **Not for sale yet.** Otto is an internal AUX tool for now. Build no billing, plans, pricing pages or public sign-up. Keep the `workspace_id` data model anyway (AUX will run Otto on several client products), so selling it later is not a rewrite.
+- **No approval step.** Every report that passes AI screening goes straight to Linear (D-03). Possible duplicates (similarity 0.75 to 0.90) still become new issues, labelled `possible-duplicate` and linked as related to the closest match. The dashboard inbox is for viewing, searching and settings, not approving.
+- **Data region: EU (Frankfurt), pending confirmation.** Use `eu-central-1` (or the provider's Frankfurt region) for Postgres, and the EU jurisdiction for R2. Never hard-code a region: read it from env so it can move later.
+
+## Stack
+
+- pnpm workspaces + Turborepo, TypeScript everywhere (strict)
+- `apps/widget`: Preact + Vite library build, Shadow DOM
+- `apps/dashboard`: Next.js App Router, Tailwind, shadcn/ui (also hosts the API routes)
+- `apps/worker`: Inngest (or Trigger.dev) functions
+- `apps/playground`: sample host app for Playwright tests
+- `packages/db`: Postgres + pgvector, Drizzle ORM, migrations
+- `packages/types`: shared types and zod schemas (widget ↔ API ↔ worker)
+- `packages/ai`: every model call goes through here
+- `packages/linear`: every Linear call goes through here (`@linear/sdk`)
+- Storage: Cloudflare R2 (S3 API) with signed URLs · Email: Resend · Auth: Better Auth or Clerk
+
+## Build order (one milestone per pull request)
+
+1. Monorepo scaffold, `types`, Postgres schema and migrations for the core entities, seed data.
+2. Ingest API: `POST /v1/submissions` with public-key and origin checks, signed upload URLs, rate limiting.
+3. Widget core: loader, Shadow DOM shell, launcher, form, `init` / `identify` / `open`, context capture (C-01, C-03 to C-08) with ring buffers and masking. Playground app + Playwright tests.
+4. Worker: redact → screen → understand → deduplicate → prioritise, with the AI eval set wired into CI.
+5. Dashboard: auth (AUX team only), workspace and project setup, install snippet, inbox, submission detail.
+6. Linear: OAuth, issue creation with attachments, Customer Requests, webhooks, reconciliation job.
+7. Live AI follow-up in the widget (P-07), then friction detection and micro-prompts with guardrails (P-01, P-03, P-05, P-06).
+8. Reporter notifications (N-02, N-03), then hardening: bundle budget, Lighthouse, accessibility audit.
+
+Start each milestone by proposing a short plan and listing questions. Wait for approval before writing code. End each milestone with tests passing and a short summary of what to check by hand.
+
+## Rules
+
+- Reference requirement IDs in commit messages and PR titles (for example `feat(widget): console capture [C-05]`).
+- The widget must never throw into the host page. Wrap every entry point and listener; report our own errors to our own logging.
+- Never capture typed input values, password fields, elements marked `data-private`, or request/response bodies. Add or update a test whenever capture code changes.
+- Widget budgets, enforced in CI: loader < 5 KB gzipped, full widget < 30 KB gzipped (lazy-loaded), < 50 ms main-thread time on load.
+- All AI calls go through `packages/ai`: schema-validated output (zod), one retry then fall back, logged with redacted input, per-workspace token budget. Models never see unredacted PII.
+- The AI must not invent reproduction steps: steps must cite actions from the trail or words from the report.
+- All Linear calls go through `packages/linear`, behind a rate-limited queue with retries. Verify every webhook signature.
+- Every table carries `workspace_id`; every query is scoped to it.
+- Secrets live in `.env.local` (never committed). Keep `.env.example` up to date when adding a variable.
+- Write a Playwright test for each user flow in `docs/PRD.md` before calling a milestone done.
+- Accessibility: widget and dashboard meet WCAG 2.2 AA.
+
+## Commands
+
+<!-- Fill in once milestone 1 is scaffolded, e.g. pnpm dev, pnpm test, pnpm db:migrate -->
