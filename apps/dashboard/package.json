@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev --port 3000",
-    "build": "next build",
+    "dev": "pnpm --filter @otto/widget build && node scripts/copy-widget.ts && next dev --port 3000",
+    "build": "node scripts/copy-widget.ts && next build",
     "start": "next start --port 3000",
     "typecheck": "tsc",
     "smoke:ingest": "tsx scripts/smoke-ingest.ts"
@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@otto/config": "workspace:*",
+    "@otto/widget": "workspace:*",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

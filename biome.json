@@ -40,6 +40,21 @@
           }
         }
       }
+    },
+    {
+      "includes": ["apps/playground/src/hostile.css"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noImportantStyles": "off"
+          }
+        }
+      }
     }
-  ]
+  ],
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  }
 }

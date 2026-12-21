@@ -46,3 +46,6 @@ Thumbs.db
 
 # Next.js generated
 next-env.d.ts
+
+# Widget files copied into the dashboard (apps/dashboard/scripts/copy-widget.ts)
+apps/dashboard/public/w/

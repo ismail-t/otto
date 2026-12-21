@@ -43,3 +43,35 @@ jobs:
             git status --porcelain -- packages/db/migrations
             exit 1
           fi
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Builds the widget and fails if loader.js or ui.js is over budget.
+      - name: Build widget and check bundle budgets
+        run: pnpm --filter @otto/widget build
+
+      - name: Install Chromium
+        run: pnpm --filter @otto/playground exec playwright install --with-deps chromium
+
+      - name: Playwright
+        run: pnpm --filter @otto/playground e2e
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: apps/playground/test-results/
+          retention-days: 7

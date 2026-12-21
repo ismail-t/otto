@@ -5,6 +5,8 @@ export interface IngestConfig {
   ipRateLimitPerMinute: number;
   /** Upload URL requests per minute per client IP. */
   uploadIpRateLimitPerMinute: number;
+  /** Widget error reports per minute per client IP. */
+  widgetErrorIpRateLimitPerMinute: number;
   maxBodyBytes: number;
   /** Secret for hashing client IPs; raw IPs are never stored. */
   ipHashSecret: string;
@@ -28,6 +30,7 @@ export function readIngestConfig(env: Record<string, string | undefined>): Inges
     projectRateLimitPerMinute: int(env.INGEST_RATE_LIMIT_PER_MINUTE, 60),
     ipRateLimitPerMinute: int(env.INGEST_IP_RATE_LIMIT_PER_MINUTE, 10),
     uploadIpRateLimitPerMinute: int(env.INGEST_UPLOAD_IP_RATE_LIMIT_PER_MINUTE, 20),
+    widgetErrorIpRateLimitPerMinute: int(env.INGEST_WIDGET_ERROR_IP_RATE_LIMIT_PER_MINUTE, 20),
     maxBodyBytes: int(env.INGEST_MAX_BODY_BYTES, 256 * 1024),
     ipHashSecret: ipHashSecret || 'otto-dev-only-ip-hash-secret',
     trustProxyHeaders: (env.TRUST_PROXY_HEADERS ?? 'true') !== 'false',

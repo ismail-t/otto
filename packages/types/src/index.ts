@@ -130,6 +130,8 @@ export const CAPTURE_LIMITS = {
   textMaxLength: 5000,
   elementTextMaxLength: 200,
   stackMaxLength: 4000,
+  /** Keys accepted from `setContext()`. */
+  contextKeys: 50,
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -183,6 +185,26 @@ export interface ApiError {
     /** Field path to message, for `invalid_payload`. */
     fields?: Record<string, string>;
   };
+}
+
+/** Response to `GET /v1/config`: what the widget needs to render and capture. */
+export interface WidgetConfig {
+  branding: Pick<Branding, 'brandColor' | 'theme' | 'launcher' | 'strings'>;
+  /** Project privacy masks, added to the built-in ones (inputs, passwords, `data-private`). */
+  maskSelectors: string[];
+  screenshots: boolean;
+  /** Shown in the panel ("for …", "Send to …"): the display name, else the project name. */
+  projectName: string;
+}
+
+/** Body of `POST /v1/widget-errors`: the widget's own errors, never host page data. */
+export interface WidgetErrorReport {
+  /** Where in the widget it happened, e.g. `capture.console` or `ui.submit`. */
+  where: string;
+  name: string;
+  message: string;
+  stack?: string;
+  version: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -331,6 +353,11 @@ export interface WorkspaceSettings {
 
 /** W-03, W-05 */
 export interface Branding {
+  /**
+   * Name people see in the widget ("Feedback for …", "Send to …"). Falls back
+   * to the project name, which is an internal label.
+   */
+  displayName?: string;
   brandColor?: string;
   logoKey?: string;
   theme?: 'light' | 'dark' | 'auto';
@@ -345,6 +372,8 @@ export interface Branding {
 /** Masked in screenshots and never captured in the trail. */
 export interface PrivacyMasks {
   selectors: string[];
+  /** C-01. Screenshots are on unless this is false. */
+  screenshots?: boolean;
 }
 
 /** P-06 */

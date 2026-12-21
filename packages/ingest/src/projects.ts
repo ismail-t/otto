@@ -1,10 +1,14 @@
 import { type Database, PUBLIC_KEY_PATTERN, projects } from '@otto/db';
+import type { Branding, PrivacyMasks } from '@otto/types';
 import { eq } from 'drizzle-orm';
 
 export interface ProjectInfo {
   id: string;
   workspaceId: string;
+  name: string;
   allowedDomains: string[];
+  branding: Branding;
+  privacyMasks: PrivacyMasks;
 }
 
 export interface ProjectResolver {
@@ -37,17 +41,21 @@ export function createProjectResolver(
         .select({
           id: projects.id,
           workspaceId: projects.workspaceId,
+          name: projects.name,
           allowedDomains: projects.allowedDomains,
+          branding: projects.branding,
+          privacyMasks: projects.privacyMasks,
           archivedAt: projects.archivedAt,
         })
         .from(projects)
         .where(eq(projects.publicKey, publicKey))
         .limit(1);
 
-      const value =
-        row && !row.archivedAt
-          ? { id: row.id, workspaceId: row.workspaceId, allowedDomains: row.allowedDomains }
-          : null;
+      let value: ProjectInfo | null = null;
+      if (row && !row.archivedAt) {
+        const { archivedAt: _, ...info } = row;
+        value = info;
+      }
 
       if (cache.size >= MAX_ENTRIES) cache.clear();
       cache.set(publicKey, { value, expiresAt: now() + (value ? ttlMs : NEGATIVE_TTL_MS) });

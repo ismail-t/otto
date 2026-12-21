@@ -1,0 +1,156 @@
+/*
+ * Tailwind, compiled and injected into the shadow root only (W-04).
+ * No preflight: the small reset below is scoped to `.otto`.
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "./";
+
+/* px, not rem: a host page that changes its root font size must not resize the widget. */
+@theme {
+  --spacing: 4px;
+  --text-xs: 12px;
+  --text-xs--line-height: 1.4;
+  --text-sm: 13px;
+  --text-sm--line-height: 1.45;
+  --text-base: 14px;
+  --text-base--line-height: 1.45;
+  --text-lg: 17px;
+  --text-lg--line-height: 1.3;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 16px;
+  --font-weight-strong: 650;
+}
+
+@theme inline {
+  --color-panel: var(--o-panel);
+  --color-fg: var(--o-fg);
+  --color-muted: var(--o-muted);
+  --color-line: var(--o-line);
+  --color-tint: var(--o-tint);
+  --color-field: var(--o-field);
+  --color-field-line: var(--o-field-line);
+  --color-err-bg: var(--o-err-bg);
+  --color-err-line: var(--o-err-line);
+  --color-err-fg: var(--o-err-fg);
+  --color-accent: var(--o-accent);
+  --color-on-accent: var(--o-on-accent);
+  --color-accent-text: var(--o-accent-text);
+  --color-ink: #0d1a16;
+  --color-ink-line: #2b3d36;
+  --color-on-ink: #edf3f0;
+  --color-on-ink-muted: #a3b6ae;
+}
+
+@layer base {
+  .otto,
+  .otto *,
+  .otto ::before,
+  .otto ::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+  }
+  .otto {
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.45;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-align: left;
+    text-transform: none;
+    color: var(--o-fg);
+    -webkit-font-smoothing: antialiased;
+  }
+  .otto button,
+  .otto input,
+  .otto textarea {
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+    background: transparent;
+  }
+  .otto button {
+    cursor: pointer;
+  }
+  .otto ol,
+  .otto ul {
+    list-style: none;
+  }
+  .otto svg {
+    display: block;
+    flex: none;
+  }
+  .otto ::placeholder {
+    color: var(--o-muted);
+    opacity: 1;
+  }
+  .otto :focus-visible {
+    outline: 2px solid var(--o-ring);
+    outline-offset: 2px;
+  }
+  .otto .o-field:focus-visible {
+    outline-offset: 0;
+    border-color: var(--o-ring);
+  }
+}
+
+@layer components {
+  .o-panel {
+    box-shadow:
+      0 16px 40px rgba(10, 22, 18, 0.16),
+      0 2px 6px rgba(10, 22, 18, 0.08);
+  }
+  .otto[data-theme="dark"] .o-panel {
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+    border: 1px solid var(--o-line);
+  }
+  .o-pickbar {
+    box-shadow: 0 10px 28px rgba(8, 18, 15, 0.28);
+  }
+  .o-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The one authored motion: the report sets off round the loop. */
+  @media (prefers-reduced-motion: no-preference) {
+    .o-panel {
+      animation: o-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .o-loop-run {
+      stroke-dasharray: 42;
+      stroke-dashoffset: 42;
+      animation: o-run 700ms 150ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+    }
+    .o-loop-node {
+      transform-origin: 42px 10px;
+      animation: o-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+  }
+}
+
+@keyframes o-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes o-run {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes o-pop {
+  from {
+    transform: scale(0.4);
+  }
+}

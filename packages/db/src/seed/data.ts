@@ -80,6 +80,7 @@ export const projects = [
     name: 'AUX website',
     publicKey: SEED_PUBLIC_KEYS.auxWebsite,
     allowedDomains: LOCAL_ORIGINS,
+    branding: { displayName: 'AUX' },
     privacyMasks: { selectors: ['[data-private]', '.billing-details'] },
     promptSettings: DEFAULT_PROMPT_SETTINGS,
   },
@@ -89,7 +90,9 @@ export const projects = [
     name: 'Demo app',
     publicKey: SEED_PUBLIC_KEYS.demoApp,
     allowedDomains: LOCAL_ORIGINS,
-    privacyMasks: { selectors: ['[data-private]'] },
+    // The playground plays a client app called Northwind.
+    branding: { displayName: 'Northwind' },
+    privacyMasks: { selectors: ['[data-private]', '.billing-details'] },
     promptSettings: DEFAULT_PROMPT_SETTINGS,
   },
 ];
