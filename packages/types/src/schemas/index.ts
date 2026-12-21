@@ -21,6 +21,7 @@ import {
   SUBMISSION_SOURCES,
   type TrailAction,
   UPLOAD_CONTENT_TYPES,
+  type WidgetErrorReport,
 } from '../index';
 
 const isoDate = z.iso.datetime({ offset: true });
@@ -135,6 +136,12 @@ export const reproStepSchema = z.strictObject({
   ]),
 }) satisfies z.ZodType<ReproStep>;
 
+/** Host-supplied context from `setContext()` (C-04): flat key/value pairs. */
+export const contextSchema = traitsSchema.refine(
+  (value) => Object.keys(value).length <= CAPTURE_LIMITS.contextKeys,
+  { message: `At most ${CAPTURE_LIMITS.contextKeys} context keys.` },
+);
+
 export const evidenceSchema = z.strictObject({
   element: elementInfoSchema.optional(),
   env: envInfoSchema,
@@ -142,6 +149,7 @@ export const evidenceSchema = z.strictObject({
   network: z.array(networkEntrySchema).max(CAPTURE_LIMITS.networkEntries).default([]),
   trail: z.array(trailActionSchema).max(CAPTURE_LIMITS.trailActions).default([]),
   annotations: z.array(annotationSchema).max(100).default([]),
+  context: contextSchema.optional(),
 });
 
 /**
@@ -171,6 +179,15 @@ export const uploadRequestSchema = z.strictObject({
   contentLength: z.number().int().positive().max(MAX_SCREENSHOT_BYTES),
 });
 export type UploadRequest = z.infer<typeof uploadRequestSchema>;
+
+/** Body of `POST /v1/widget-errors`. */
+export const widgetErrorReportSchema = z.strictObject({
+  where: z.string().min(1).max(100),
+  name: z.string().max(100),
+  message: z.string().max(500),
+  stack: z.string().max(CAPTURE_LIMITS.stackMaxLength).optional(),
+  version: z.string().max(50),
+}) satisfies z.ZodType<WidgetErrorReport>;
 
 export type SubmissionPayload = z.infer<typeof submissionPayloadSchema>;
 export type SubmissionPayloadInput = z.input<typeof submissionPayloadSchema>;

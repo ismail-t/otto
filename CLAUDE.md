@@ -63,6 +63,9 @@ Node 24 (`nvm use`), pnpm 10. Run from the repo root.
 - `pnpm db:studio`: Drizzle Studio
 - `pnpm dev`: dashboard and ingest API on http://localhost:3000 (`/v1/*`)
 - `pnpm smoke:ingest`: real HTTP checks against a running server (`SMOKE_URL` to point elsewhere). Writes rows marked `[smoke test]`
+- `pnpm --filter @otto/widget build`: build the widget and enforce the bundle budgets (fails if over)
+- `pnpm e2e`: build the widget, then run Playwright against `apps/playground` with an in-memory API (no Neon, no R2). First time: `pnpm --filter @otto/playground exec playwright install chromium`
+- `pnpm dev` also starts the playground on http://localhost:5173, a sample host app loading the widget from the dashboard on :3000
 
 Database tests run on PGlite (in-process Postgres with pgvector), so they need no database or Docker.
 
@@ -77,3 +80,6 @@ Database tests run on PGlite (in-process Postgres with pgvector), so they need n
 - Ingest API code lives in `packages/ingest` (Hono), mounted by `apps/dashboard/src/app/v1/[[...route]]/route.ts`. Test it with `app.request()`, not a server.
 - PII redaction lives in `packages/redact`. Ingest redacts before storing; the worker must redact again before any model call.
 - Never log submission content or raw IPs. Log IDs, counts and error codes.
+- Widget: `src/core` is the loader (capture, launcher, API; every byte counts against 5 KB); `src/ui` is the lazy panel (Preact + Tailwind compiled into the shadow root). Wrap every entry point and listener with `guard()` or the UI's `act()`.
+- Widget sizes are in px, never rem: the host's root font size must not change the widget. The look and tokens are in `docs/DESIGN.md`; brand colours go through `accentTokens()` for contrast.
+- The dashboard serves the widget at `/w/v1/` from a git-ignored copy (`apps/dashboard/scripts/copy-widget.ts`, run by its `dev` and `build`).

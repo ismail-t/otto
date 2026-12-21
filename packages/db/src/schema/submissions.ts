@@ -14,6 +14,7 @@ import {
   SUBMISSION_SOURCES,
   SUBMISSION_STATUSES,
   type TrailAction,
+  type Traits,
   TYPE_SOURCES,
 } from '@otto/types';
 import { sql } from 'drizzle-orm';
@@ -116,6 +117,8 @@ export const evidence = pgTable(
     network: jsonb('network').$type<NetworkEntry[]>().notNull().default([]),
     trail: jsonb('trail').$type<TrailAction[]>().notNull().default([]),
     env: jsonb('env').$type<EnvInfo>(),
+    /** Host-supplied `setContext()` values, redacted. */
+    context: jsonb('context').$type<Traits>(),
     voiceKey: text('voice_key'),
     transcript: text('transcript'),
     attachments: jsonb('attachments').$type<AttachmentRef[]>().notNull().default([]),

@@ -1,4 +1,5 @@
 import type { Database } from '@otto/db';
+import { redactText } from '@otto/redact';
 import { redactSubmission } from '@otto/redact/evidence';
 import { type Storage, StorageNotConfiguredError } from '@otto/storage';
 import {
@@ -6,8 +7,13 @@ import {
   type SubmissionReceipt,
   type UploadContentType,
   type UploadTicket,
+  type WidgetConfig,
 } from '@otto/types';
-import { submissionPayloadSchema, uploadRequestSchema } from '@otto/types/schemas';
+import {
+  submissionPayloadSchema,
+  uploadRequestSchema,
+  widgetErrorReportSchema,
+} from '@otto/types/schemas';
 import { sql } from 'drizzle-orm';
 import { type Context, Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -117,38 +123,44 @@ export function createIngestApp(deps: IngestDeps) {
     );
   });
 
-  const requireProject: MiddlewareHandler<Env> = async (c, next) => {
-    const key = c.req.header(PUBLIC_KEY_HEADER);
-    if (!key) {
-      return respond(
-        c,
-        new IngestError(
-          401,
-          'missing_key',
-          `Send the project's public key in the ${PUBLIC_KEY_HEADER} header.`,
-        ),
+  // Most routes take the key in a header. The two the widget calls without a
+  // JSON body (config on page load, error beacons) take it as `?key=`, so the
+  // browser sends a simple request with no CORS preflight.
+  const requireProject =
+    (opts: { queryKey?: boolean } = {}): MiddlewareHandler<Env> =>
+    async (c, next) => {
+      const key =
+        c.req.header(PUBLIC_KEY_HEADER) ?? (opts.queryKey ? c.req.query('key') : undefined);
+      if (!key) {
+        return respond(
+          c,
+          new IngestError(
+            401,
+            'missing_key',
+            `Send the project's public key in the ${PUBLIC_KEY_HEADER} header.`,
+          ),
+        );
+      }
+      const project = await projects.resolve(key);
+      if (!project)
+        return respond(c, new IngestError(401, 'invalid_key', 'Unknown or archived project key.'));
+      if (!isOriginAllowed(c.req.header('origin'), project.allowedDomains)) {
+        return respond(
+          c,
+          new IngestError(
+            403,
+            'origin_not_allowed',
+            "This site is not in the project's allowed domains.",
+          ),
+        );
+      }
+      c.set('project', project);
+      c.set(
+        'ipHash',
+        hashIp(clientIp(c.req.raw.headers, config.trustProxyHeaders), config.ipHashSecret, now()),
       );
-    }
-    const project = await projects.resolve(key);
-    if (!project)
-      return respond(c, new IngestError(401, 'invalid_key', 'Unknown or archived project key.'));
-    if (!isOriginAllowed(c.req.header('origin'), project.allowedDomains)) {
-      return respond(
-        c,
-        new IngestError(
-          403,
-          'origin_not_allowed',
-          "This site is not in the project's allowed domains.",
-        ),
-      );
-    }
-    c.set('project', project);
-    c.set(
-      'ipHash',
-      hashIp(clientIp(c.req.raw.headers, config.trustProxyHeaders), config.ipHashSecret, now()),
-    );
-    await next();
-  };
+      await next();
+    };
 
   const rateLimit =
     (rules: (c: Context<Env>) => RateLimitRule[]): MiddlewareHandler<Env> =>
@@ -194,11 +206,65 @@ export function createIngestApp(deps: IngestDeps) {
     }
   });
 
+  // What the widget needs to render: branding, masks, screenshot setting.
+  // Public data only. Browsers and CDNs may cache it for a minute, so a
+  // settings change reaches pages within about a minute.
+  app.get('/v1/config', requireProject({ queryKey: true }), (c) => {
+    const project = c.get('project');
+    const { displayName, brandColor, theme, launcher, strings } = project.branding;
+    const config: WidgetConfig = {
+      branding: { brandColor, theme, launcher, strings },
+      maskSelectors: project.privacyMasks.selectors ?? [],
+      screenshots: project.privacyMasks.screenshots !== false,
+      projectName: displayName?.trim() || project.name,
+    };
+    c.header('cache-control', 'public, max-age=60');
+    c.header('vary', 'Origin');
+    return c.json(config);
+  });
+
+  // The widget's own errors. Logged (redacted) and dropped; never stored.
+  app.post(
+    '/v1/widget-errors',
+    limitBody(8 * 1024),
+    requireProject({ queryKey: true }),
+    rateLimit((c) => [
+      { key: `ip:widget-error:${c.get('ipHash')}`, limit: config.widgetErrorIpRateLimitPerMinute },
+    ]),
+    async (c) => {
+      let body: unknown;
+      try {
+        body = JSON.parse(await c.req.text());
+      } catch {
+        throw new IngestError(400, 'invalid_json', 'Request body must be valid JSON.');
+      }
+      const parsed = widgetErrorReportSchema.safeParse(body);
+      if (!parsed.success) {
+        throw new IngestError(
+          400,
+          'invalid_payload',
+          'Invalid error report.',
+          zodFields(parsed.error),
+        );
+      }
+      const report = parsed.data;
+      logger.error('widget_error', {
+        projectId: c.get('project').id,
+        where: report.where,
+        error: report.name,
+        detail: redactText(report.message),
+        stack: report.stack ? redactText(report.stack).slice(0, 1000) : undefined,
+        version: report.version,
+      });
+      return c.body(null, 204);
+    },
+  );
+
   // C-01: presigned upload URL for a screenshot.
   app.post(
     '/v1/uploads',
     limitBody(4 * 1024),
-    requireProject,
+    requireProject(),
     rateLimit((c) => [
       { key: `ip:upload:${c.get('ipHash')}`, limit: config.uploadIpRateLimitPerMinute },
     ]),
@@ -246,7 +312,7 @@ export function createIngestApp(deps: IngestDeps) {
   app.post(
     '/v1/submissions',
     limitBody(config.maxBodyBytes),
-    requireProject,
+    requireProject(),
     rateLimit((c) => [
       { key: `ip:submit:${c.get('ipHash')}`, limit: config.ipRateLimitPerMinute },
       { key: `project:${c.get('project').id}`, limit: config.projectRateLimitPerMinute },

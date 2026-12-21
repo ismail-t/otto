@@ -188,6 +188,7 @@ async function insertSubmission(
       network: p.evidence.network,
       trail: p.evidence.trail,
       env: p.evidence.env,
+      context: p.evidence.context,
     });
 
     await tx.insert(submissionEvents).values({

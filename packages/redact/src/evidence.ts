@@ -5,6 +5,7 @@ import type {
   EnvInfo,
   NetworkEntry,
   TrailAction,
+  Traits,
 } from '@otto/types';
 import { createRedactor, type RedactionCounts, type Redactor } from './index';
 
@@ -18,7 +19,14 @@ export interface RedactableSubmission {
     network: NetworkEntry[];
     trail: TrailAction[];
     annotations?: Annotation[];
+    context?: Traits | undefined;
   };
+}
+
+function context(r: Redactor, c: Traits): Traits {
+  return Object.fromEntries(
+    Object.entries(c).map(([k, v]) => [k, typeof v === 'string' ? r.text(v) : v]),
+  );
 }
 
 function trailAction(r: Redactor, a: TrailAction): TrailAction {
@@ -76,6 +84,7 @@ export function redactSubmission<T extends RedactableSubmission>(
       })),
       network: ev.network.map((n) => ({ ...n, url: r.url(n.url) })),
       trail: ev.trail.map((a) => trailAction(r, a)),
+      ...(ev.context ? { context: context(r, ev.context) } : {}),
       ...(ev.annotations
         ? {
             annotations: ev.annotations.map((a) =>

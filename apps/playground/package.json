@@ -1,0 +1,36 @@
+{
+  "name": "@otto/playground",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173 --strictPort",
+    "e2e": "playwright test",
+    "e2e:server": "tsx e2e/server.ts",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@hono/node-server": "^2.1.13",
+    "@otto/config": "workspace:*",
+    "@otto/db": "workspace:*",
+    "@otto/ingest": "workspace:*",
+    "@otto/storage": "workspace:*",
+    "@otto/types": "workspace:*",
+    "@otto/widget": "workspace:*",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.4",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

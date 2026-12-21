@@ -7,6 +7,22 @@ const config: NextConfig = {
   // Don't generate AGENTS.md: project rules for agents live in the root CLAUDE.md.
   agentRules: false,
   experimental: { agentUpgrade: false },
+  async headers() {
+    const cors = { key: 'access-control-allow-origin', value: '*' };
+    return [
+      // The widget runs on client sites. ui.js is loaded as a module, so it
+      // needs CORS. Fixed names are cached briefly so releases roll out fast;
+      // hashed chunks never change.
+      {
+        source: '/w/v1/:file(loader.js|ui.js)',
+        headers: [cors, { key: 'cache-control', value: 'public, max-age=300' }],
+      },
+      {
+        source: '/w/v1/chunks/:file*',
+        headers: [cors, { key: 'cache-control', value: 'public, max-age=31536000, immutable' }],
+      },
+    ];
+  },
 };
 
 export default config;

@@ -36,6 +36,7 @@ export async function setup(
       ipRateLimitPerMinute: 10_000,
       projectRateLimitPerMinute: 10_000,
       uploadIpRateLimitPerMinute: 10_000,
+      widgetErrorIpRateLimitPerMinute: 10_000,
     },
     logger: silentLogger,
     onSubmissionCreated: (e) => {

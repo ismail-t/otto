@@ -1,0 +1,24 @@
+/*
+ * Hostile host CSS: rules a real site might have that would break a widget
+ * without Shadow DOM isolation (W-04). The widget must look the same anyway.
+ */
+* {
+  letter-spacing: 0.6px !important;
+  line-height: 2.2 !important;
+}
+button {
+  font-size: 19px !important;
+  padding: 14px 22px !important;
+  border: 3px solid hotpink !important;
+}
+svg {
+  width: 80px !important;
+  height: 80px !important;
+}
+div,
+section {
+  box-sizing: content-box !important;
+}
+[role="dialog"] {
+  display: none !important;
+}
