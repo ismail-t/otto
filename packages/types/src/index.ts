@@ -133,6 +133,59 @@ export const CAPTURE_LIMITS = {
 } as const;
 
 // ---------------------------------------------------------------------------
+// Ingest API contract (milestone 2)
+// ---------------------------------------------------------------------------
+
+/** Header that carries the project's public key. */
+export const PUBLIC_KEY_HEADER = 'x-otto-key';
+
+/** Screenshot uploads (C-01). */
+export const UPLOAD_CONTENT_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
+export type UploadContentType = (typeof UPLOAD_CONTENT_TYPES)[number];
+export const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
+
+/** Response to `POST /v1/uploads`: PUT the file to `url` with exactly these headers. */
+export interface UploadTicket {
+  key: string;
+  url: string;
+  method: 'PUT';
+  headers: Record<string, string>;
+  expiresAt: string;
+}
+
+/** Response to `POST /v1/submissions` (N-03: `ref` is shown to the reporter). */
+export interface SubmissionReceipt {
+  id: string;
+  ref: string;
+  status: SubmissionStatus;
+}
+
+export const API_ERROR_CODES = [
+  'missing_key',
+  'invalid_key',
+  'origin_not_allowed',
+  'rate_limited',
+  'payload_too_large',
+  'invalid_json',
+  'invalid_payload',
+  'invalid_screenshot_key',
+  'invalid_prompt_event',
+  'storage_unavailable',
+  'not_found',
+  'internal_error',
+] as const;
+export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
+
+export interface ApiError {
+  error: {
+    code: ApiErrorCode;
+    message: string;
+    /** Field path to message, for `invalid_payload`. */
+    fields?: Record<string, string>;
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Evidence captured by the widget
 //
 // Privacy rule: none of these shapes has a field for typed input values,
