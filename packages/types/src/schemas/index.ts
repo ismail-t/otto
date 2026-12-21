@@ -1,0 +1,167 @@
+/**
+ * Zod schemas that mirror the types in `@otto/types`.
+ *
+ * Every object schema is strict: unknown keys are rejected, so a widget bug
+ * cannot smuggle typed values or request bodies past the API.
+ */
+import { z } from 'zod';
+import {
+  type Annotation,
+  type AttachmentRef,
+  CAPTURE_LIMITS,
+  type ConsoleEntry,
+  type ElementInfo,
+  type EnvInfo,
+  FEEDBACK_TYPES,
+  type IdentifyAccount,
+  type IdentifyUser,
+  type NetworkEntry,
+  type ReproStep,
+  SUBMISSION_SOURCES,
+  type TrailAction,
+} from '../index';
+
+const isoDate = z.iso.datetime({ offset: true });
+const point = z.tuple([z.number(), z.number()]);
+
+export const boundingBoxSchema = z.strictObject({
+  x: z.number(),
+  y: z.number(),
+  width: z.number().nonnegative(),
+  height: z.number().nonnegative(),
+});
+
+export const elementInfoSchema = z.strictObject({
+  selector: z.string().min(1).max(1000),
+  xpath: z.string().max(1000).optional(),
+  text: z.string().max(CAPTURE_LIMITS.elementTextMaxLength).optional(),
+  tagName: z.string().min(1).max(50),
+  boundingBox: boundingBoxSchema,
+  componentName: z.string().max(200).optional(),
+}) satisfies z.ZodType<ElementInfo>;
+
+export const envInfoSchema = z.strictObject({
+  url: z.url(),
+  route: z.string().max(2000).optional(),
+  title: z.string().max(500).optional(),
+  browser: z.string().max(100).optional(),
+  browserVersion: z.string().max(50).optional(),
+  os: z.string().max(100).optional(),
+  viewport: z.strictObject({ width: z.number().int(), height: z.number().int() }),
+  pixelRatio: z.number().positive(),
+  locale: z.string().max(35).optional(),
+  timezone: z.string().max(100).optional(),
+  appVersion: z.string().max(100).optional(),
+}) satisfies z.ZodType<EnvInfo>;
+
+export const consoleEntrySchema = z.strictObject({
+  level: z.enum(['error', 'warn']),
+  message: z.string().max(2000),
+  stack: z.string().max(CAPTURE_LIMITS.stackMaxLength).optional(),
+  unhandled: z.boolean().optional(),
+  at: isoDate,
+}) satisfies z.ZodType<ConsoleEntry>;
+
+export const networkEntrySchema = z.strictObject({
+  method: z.string().min(1).max(10),
+  url: z.string().max(2000),
+  status: z.number().int().min(0).max(599),
+  durationMs: z.number().nonnegative(),
+  at: isoDate,
+}) satisfies z.ZodType<NetworkEntry>;
+
+export const trailActionSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('click'),
+    selector: z.string().max(1000),
+    text: z.string().max(CAPTURE_LIMITS.elementTextMaxLength).optional(),
+    at: isoDate,
+  }),
+  z.strictObject({
+    kind: z.literal('route_change'),
+    from: z.string().max(2000).optional(),
+    to: z.string().max(2000),
+    at: isoDate,
+  }),
+  z.strictObject({ kind: z.literal('form_submit'), selector: z.string().max(1000), at: isoDate }),
+  z.strictObject({ kind: z.literal('scroll_bottom'), url: z.string().max(2000), at: isoDate }),
+]) satisfies z.ZodType<TrailAction>;
+
+const color = z.string().max(20).optional();
+export const annotationSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('arrow'), from: point, to: point, color }),
+  z.strictObject({ kind: z.literal('box'), box: boundingBoxSchema, color }),
+  z.strictObject({ kind: z.literal('freehand'), points: z.array(point).max(2000), color }),
+  z.strictObject({ kind: z.literal('text'), at: point, text: z.string().max(500), color }),
+  z.strictObject({ kind: z.literal('blur'), box: boundingBoxSchema }),
+]) satisfies z.ZodType<Annotation>;
+
+export const attachmentRefSchema = z.strictObject({
+  key: z.string().min(1).max(500),
+  contentType: z.string().max(100),
+  sizeBytes: z.number().int().nonnegative(),
+  name: z.string().max(255).optional(),
+}) satisfies z.ZodType<AttachmentRef>;
+
+const traitsSchema = z.record(
+  z.string().max(100),
+  z.union([z.string().max(1000), z.number(), z.boolean(), z.null()]),
+);
+
+export const identifyUserSchema = z.strictObject({
+  id: z.string().min(1).max(255),
+  name: z.string().max(255).optional(),
+  email: z.email().optional(),
+  signedUpAt: isoDate.optional(),
+  traits: traitsSchema.optional(),
+}) satisfies z.ZodType<IdentifyUser>;
+
+export const identifyAccountSchema = z.strictObject({
+  id: z.string().min(1).max(255),
+  name: z.string().max(255).optional(),
+  plan: z.string().max(100).optional(),
+  mrrCents: z.number().int().nonnegative().optional(),
+  currency: z.string().length(3).optional(),
+  traits: traitsSchema.optional(),
+}) satisfies z.ZodType<IdentifyAccount>;
+
+export const reproStepSchema = z.strictObject({
+  text: z.string().min(1).max(500),
+  source: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('trail'), index: z.number().int().nonnegative() }),
+    z.strictObject({ kind: z.literal('report'), quote: z.string().min(1).max(500) }),
+  ]),
+}) satisfies z.ZodType<ReproStep>;
+
+export const evidenceSchema = z.strictObject({
+  element: elementInfoSchema.optional(),
+  env: envInfoSchema,
+  console: z.array(consoleEntrySchema).max(CAPTURE_LIMITS.consoleEntries).default([]),
+  network: z.array(networkEntrySchema).max(CAPTURE_LIMITS.networkEntries).default([]),
+  trail: z.array(trailActionSchema).max(CAPTURE_LIMITS.trailActions).default([]),
+  annotations: z.array(annotationSchema).max(100).default([]),
+});
+
+/**
+ * What the widget sends to `POST /v1/submissions`. The project is identified
+ * by its public key in a header, not in the body. Milestone 2 adds the
+ * screenshot upload handshake.
+ */
+export const submissionPayloadSchema = z.strictObject({
+  /** Generated by the widget; makes retries idempotent. */
+  clientId: z.string().min(8).max(64),
+  type: z.enum(FEEDBACK_TYPES).optional(),
+  text: z.string().trim().min(1).max(CAPTURE_LIMITS.textMaxLength),
+  /** Optional email for anonymous reporters (W-09). */
+  email: z.email().optional(),
+  source: z.enum(SUBMISSION_SOURCES).default('manual'),
+  promptEventId: z.uuid().optional(),
+  anonymousId: z.string().min(8).max(64).optional(),
+  user: identifyUserSchema.optional(),
+  account: identifyAccountSchema.optional(),
+  evidence: evidenceSchema,
+});
+
+export type SubmissionPayload = z.infer<typeof submissionPayloadSchema>;
+export type SubmissionPayloadInput = z.input<typeof submissionPayloadSchema>;
+export type Evidence = z.infer<typeof evidenceSchema>;

@@ -52,4 +52,22 @@ Start each milestone by proposing a short plan and listing questions. Wait for a
 
 ## Commands
 
-<!-- Fill in once milestone 1 is scaffolded, e.g. pnpm dev, pnpm test, pnpm db:migrate -->
+Node 24 (`nvm use`), pnpm 10. Run from the repo root.
+
+- `pnpm check`: lint, typecheck and test, the same as CI
+- `pnpm lint` / `pnpm format`: Biome (lint fails on warnings)
+- `pnpm typecheck`, `pnpm test`: through Turborepo
+- `pnpm db:generate`: write a SQL migration after changing `packages/db/src/schema`. Commit it; CI fails if the schema and migrations disagree
+- `pnpm db:migrate`, `pnpm db:seed`: apply migrations and load seed data (uses `DATABASE_URL_DIRECT`, else `DATABASE_URL`)
+- `pnpm db:reset`: drop, migrate, seed. Refuses a non-local database unless `OTTO_ALLOW_DB_RESET=1`
+- `pnpm db:studio`: Drizzle Studio
+
+Database tests run on PGlite (in-process Postgres with pgvector), so they need no database or Docker.
+
+## Conventions
+
+- Internal packages export TypeScript source directly (no build step). Apps compile them.
+- Widget code imports `@otto/types` only, never `@otto/types/schemas` (zod would blow the bundle budget).
+- Query workspace-scoped tables with `inWorkspace(table, workspaceId, ...)` from `@otto/db`. Child tables reference parents through `(workspace_id, parent_id)` foreign keys; keep that pattern for new tables (a test enforces it).
+- Enum-like columns are `text` with a CHECK constraint built from the constants in `@otto/types`. Add values there, then `pnpm db:generate`.
+- Store storage object keys, never signed URLs.
