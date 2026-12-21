@@ -1,0 +1,29 @@
+{
+  "name": "@otto/ingest",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@otto/db": "workspace:*",
+    "@otto/redact": "workspace:*",
+    "@otto/storage": "workspace:*",
+    "@otto/types": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.4",
+    "uuidv7": "^1.2.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@otto/config": "workspace:*",
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

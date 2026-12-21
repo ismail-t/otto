@@ -18,7 +18,8 @@
     "db:migrate": "pnpm --filter @otto/db db:migrate",
     "db:seed": "pnpm --filter @otto/db db:seed",
     "db:reset": "pnpm --filter @otto/db db:reset",
-    "db:studio": "pnpm --filter @otto/db db:studio"
+    "db:studio": "pnpm --filter @otto/db db:studio",
+    "smoke:ingest": "pnpm --filter @otto/dashboard smoke:ingest"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",

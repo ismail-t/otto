@@ -8,7 +8,7 @@ const tables = Object.values(schema as Record<string, unknown>).filter((v): v is
   is(v, PgTable),
 );
 /** Tables that are not scoped to one workspace. */
-const UNSCOPED = new Set(['workspaces', 'users']);
+const UNSCOPED = new Set(['workspaces', 'users', 'rate_limits']);
 
 describe('schema rules', () => {
   it('defines the expected tables', () => {
@@ -25,6 +25,7 @@ describe('schema rules', () => {
       'projects',
       'prompt_events',
       'prompt_rules',
+      'rate_limits',
       'reporters',
       'submission_events',
       'submissions',
@@ -33,7 +34,7 @@ describe('schema rules', () => {
     ]);
   });
 
-  it('gives every table except workspaces and users a non-null workspace_id', () => {
+  it('gives every table except workspaces, users and rate_limits a non-null workspace_id', () => {
     for (const table of tables) {
       const name = getTableName(table);
       if (UNSCOPED.has(name)) continue;

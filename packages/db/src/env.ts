@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 function findRepoRoot(start = process.cwd()): string | undefined {
   let dir = start;
   while (true) {
-    if (existsSync(join(dir, 'pnpm-workspace.yaml'))) return dir;
+    if (existsSync(/* turbopackIgnore: true */ join(dir, 'pnpm-workspace.yaml'))) return dir;
     const parent = dirname(dir);
     if (parent === dir) return undefined;
     dir = parent;
@@ -16,7 +16,11 @@ function findRepoRoot(start = process.cwd()): string | undefined {
 export function loadEnv(): void {
   const root = findRepoRoot();
   const file = root && join(root, '.env.local');
-  if (file && existsSync(file)) process.loadEnvFile(file);
+  // Development only: hosted environments set variables directly. The comments
+  // stop Next.js from tracing the whole repo into the server bundle.
+  if (file && existsSync(/* turbopackIgnore: true */ file)) {
+    process.loadEnvFile(/* turbopackIgnore: true */ file);
+  }
 }
 
 /** Pooled URL, for the apps. */

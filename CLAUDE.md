@@ -61,6 +61,8 @@ Node 24 (`nvm use`), pnpm 10. Run from the repo root.
 - `pnpm db:migrate`, `pnpm db:seed`: apply migrations and load seed data (uses `DATABASE_URL_DIRECT`, else `DATABASE_URL`)
 - `pnpm db:reset`: drop, migrate, seed. Refuses a non-local database unless `OTTO_ALLOW_DB_RESET=1`
 - `pnpm db:studio`: Drizzle Studio
+- `pnpm dev`: dashboard and ingest API on http://localhost:3000 (`/v1/*`)
+- `pnpm smoke:ingest`: real HTTP checks against a running server (`SMOKE_URL` to point elsewhere). Writes rows marked `[smoke test]`
 
 Database tests run on PGlite (in-process Postgres with pgvector), so they need no database or Docker.
 
@@ -71,3 +73,7 @@ Database tests run on PGlite (in-process Postgres with pgvector), so they need n
 - Query workspace-scoped tables with `inWorkspace(table, workspaceId, ...)` from `@otto/db`. Child tables reference parents through `(workspace_id, parent_id)` foreign keys; keep that pattern for new tables (a test enforces it).
 - Enum-like columns are `text` with a CHECK constraint built from the constants in `@otto/types`. Add values there, then `pnpm db:generate`.
 - Store storage object keys, never signed URLs.
+- `rate_limits` is the one approved table without `workspace_id` (infrastructure, no tenant data). Any other exception needs approval.
+- Ingest API code lives in `packages/ingest` (Hono), mounted by `apps/dashboard/src/app/v1/[[...route]]/route.ts`. Test it with `app.request()`, not a server.
+- PII redaction lives in `packages/redact`. Ingest redacts before storing; the worker must redact again before any model call.
+- Never log submission content or raw IPs. Log IDs, counts and error codes.

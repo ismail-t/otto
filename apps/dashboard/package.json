@@ -1,0 +1,30 @@
+{
+  "name": "@otto/dashboard",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "tsc",
+    "smoke:ingest": "tsx scripts/smoke-ingest.ts"
+  },
+  "dependencies": {
+    "@otto/db": "workspace:*",
+    "@otto/ingest": "workspace:*",
+    "@otto/storage": "workspace:*",
+    "@otto/types": "workspace:*",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@otto/config": "workspace:*",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}

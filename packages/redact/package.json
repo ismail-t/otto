@@ -1,0 +1,23 @@
+{
+  "name": "@otto/redact",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./evidence": "./src/evidence.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@otto/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@otto/config": "workspace:*",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
