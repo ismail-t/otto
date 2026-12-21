@@ -45,6 +45,9 @@ importers:
       '@otto/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@otto/widget':
+        specifier: workspace:*
+        version: link:../widget
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
