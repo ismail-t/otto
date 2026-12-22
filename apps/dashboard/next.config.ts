@@ -23,11 +23,11 @@ const config: NextConfig = {
   async headers() {
     const cors = { key: 'access-control-allow-origin', value: '*' };
     return [
-      // The widget runs on client sites. ui.js is loaded as a module, so it
-      // needs CORS. Fixed names are cached briefly so releases roll out fast;
-      // hashed chunks never change.
+      // The widget runs on client sites. ui.js and watch.js are loaded as
+      // modules, so they need CORS. Fixed names are cached briefly so releases
+      // roll out fast; hashed chunks never change.
       {
-        source: '/w/v1/:file(loader.js|ui.js)',
+        source: '/w/v1/:file(loader.js|ui.js|watch.js)',
         headers: [cors, { key: 'cache-control', value: 'public, max-age=300' }],
       },
       {

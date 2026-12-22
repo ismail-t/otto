@@ -14,6 +14,13 @@ export {
 } from './api';
 export { type LinearConfig, readLinearConfig } from './config';
 export { decryptSecret, EncryptionKeyError, encryptSecret, parseEncryptionKey } from './crypto';
+export {
+  type FrictionHotspot,
+  frictionComment,
+  frictionDescription,
+  frictionPriority,
+  frictionTitle,
+} from './friction';
 export { linearIdFor } from './ids';
 export {
   type IssueReport,

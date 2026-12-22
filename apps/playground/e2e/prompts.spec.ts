@@ -59,7 +59,7 @@ test('a rage click shows a prompt; "Tell us" opens the widget with the element a
   expect(event).toMatchObject({ id: stored.submission.promptEventId, outcome: 'answered' });
   expect(event?.frictionKind).toBe('rage_click');
 
-  // The signal is counted for the hotspots view once the page sends it.
+  // The signal is counted (for friction issues in Linear) once the page sends it.
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await expect
     .poll(async () => (await signals(page)).some((s) => s.selector.includes('slow')))

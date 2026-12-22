@@ -4,7 +4,8 @@
  * gzipped. It adds no capture of its own beyond clicks: errors and failed
  * requests come from the loader's buffers.
  *
- * Signals are sent for the hotspots view even when no prompt shows. A prompt
+ * Signals are sent even when no prompt shows: busy ones become Linear issues
+ * (the worker checks daily). A prompt
  * shows only when a rule matches, the limits in this browser allow it, and
  * the server agrees.
  */
@@ -13,6 +14,8 @@ import {
   matchesAny,
   type PromptDecision,
   PUBLIC_KEY_HEADER,
+  SIGNAL_ERROR_MAX,
+  type SignalBatch,
   type WidgetPromptRule,
   type WidgetPrompts,
 } from '@otto/types';
@@ -22,6 +25,8 @@ import type { Core } from '../core/types';
 export interface Signal {
   kind: FrictionKind;
   element: Element | null;
+  /** Repeated errors: the message (the server redacts it again). */
+  error?: string;
 }
 
 const RAGE_CLICKS = 3;
@@ -55,7 +60,13 @@ export function createDetector(onSignal: (s: Signal) => void) {
       const seen = (errors.get(message) ?? []).filter((t) => at - t < ERROR_WINDOW_MS);
       seen.push(at);
       errors.set(message, seen);
-      if (seen.length === 2) onSignal({ kind: 'repeated_error', element: null });
+      if (seen.length === 2) {
+        onSignal({
+          kind: 'repeated_error',
+          element: null,
+          error: message.slice(0, SIGNAL_ERROR_MAX),
+        });
+      }
     },
     failedRequest(at: number) {
       if (at >= lastClickAt && at - lastClickAt <= AFTER_ACTION_MS) {
@@ -134,7 +145,7 @@ export function watch(core: Core): void {
   if (!cfg) return;
   const local = storage('localStorage');
   const session = storage('sessionStorage');
-  const queue: { kind: FrictionKind; url: string; selector?: string }[] = [];
+  const queue: SignalBatch['signals'] = [];
   const queued = new Set<string>();
   const seen = new WeakSet<object>();
   /** One prompt attempt per page view, whatever the server says. */
@@ -210,10 +221,15 @@ export function watch(core: Core): void {
     if (!core.consent()) return;
     const url = scrubUrl(location.href);
     const selector = signal.element ? cssSelector(signal.element) : '';
-    const key = `${signal.kind} ${url} ${selector}`;
+    const key = `${signal.kind} ${url} ${selector} ${signal.error ?? ''}`;
     if (!queued.has(key)) {
       queued.add(key);
-      queue.push({ kind: signal.kind, url, ...(selector ? { selector } : {}) });
+      queue.push({
+        kind: signal.kind,
+        url,
+        ...(selector ? { selector } : {}),
+        ...(signal.error ? { error: signal.error } : {}),
+      });
     }
 
     if (tried) return;

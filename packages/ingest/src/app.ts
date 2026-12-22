@@ -407,7 +407,7 @@ export function createIngestApp(deps: IngestDeps) {
     },
   );
 
-  // P-01: friction seen on a page, for the hotspots view. Sent as a simple
+  // P-01: friction seen on a page; the worker turns busy ones into Linear issues. Sent as a simple
   // request (key in the query, text body) so it works from `sendBeacon`.
   app.post(
     '/v1/signals',

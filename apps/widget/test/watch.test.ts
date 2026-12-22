@@ -42,7 +42,7 @@ describe('friction detection [P-01]', () => {
     d.error('TypeError: x', 40_000); // Too long after the first.
     expect(signals).toEqual([]);
     d.error('TypeError: x', 50_000);
-    expect(signals).toEqual([{ kind: 'repeated_error', element: null }]);
+    expect(signals).toEqual([{ kind: 'repeated_error', element: null, error: 'TypeError: x' }]);
   });
 
   it('spots a request failing within 2 seconds of a click, on that element', () => {
