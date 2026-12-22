@@ -252,7 +252,7 @@ describe('sending reports to Linear', () => {
 
     expect(await sendToLinear(deps, second, inlineStep)).toMatchObject({ outcome: 'merged' });
     expect(fake.state.comments).toMatchObject([
-      { body: expect.stringMatching(/^Another person reported this through Otto/) },
+      { body: expect.stringMatching(/^Someone else sent this feedback through Otto/) },
     ]);
     const [conn] = await db.select().from(linearConnections);
     expect(conn?.customerRequests).toBe(false);

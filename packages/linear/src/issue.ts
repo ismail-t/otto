@@ -136,7 +136,7 @@ export function issueDescription(report: IssueReport): string {
 
   if (report.needsTriage) {
     parts.push(
-      '**Needs triage:** Otto could not write this up, so here are the reporter’s own words.',
+      '**Needs triage:** Otto could not write this up, so here are the sender’s own words.',
     );
   }
   if (ai?.summary) parts.push(ai.summary);
@@ -148,7 +148,7 @@ export function issueDescription(report: IssueReport): string {
           ? report.trail[s.source.index]
             ? ` _(${describeAction(report.trail[s.source.index] as TrailAction)})_`
             : ''
-          : ` _(reporter: “${s.source.quote}”)_`;
+          : ` _(they said: “${s.source.quote}”)_`;
       return `${i + 1}. ${s.text}${from}`;
     });
     parts.push(`### Steps to reproduce\n${steps.join('\n')}`);
@@ -208,7 +208,7 @@ export function mergeBody(
 ): string {
   const lines = [
     asComment
-      ? `Another person reported this through Otto: ${who(report)}`
+      ? `Someone else sent this feedback through Otto: ${who(report)}`
       : `${who(report)} via Otto`,
     quote(report.text),
   ];

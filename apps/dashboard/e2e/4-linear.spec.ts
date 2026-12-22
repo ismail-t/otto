@@ -17,12 +17,12 @@ test.describe('Linear', () => {
   test('connects a Linear workspace from Settings', async ({ page }) => {
     await page.goto('/workspaces/aux/settings');
     const section = page.getByRole('region', { name: 'Linear' });
-    await expect(section.getByText(/every report Otto receives from then on/)).toBeVisible();
+    await expect(section.getByText(/all feedback Otto receives from then on/)).toBeVisible();
     await expectAccessible(page);
 
     await section.getByRole('link', { name: 'Connect Linear' }).click();
     await expect(page).toHaveURL(/\/workspaces\/aux\/settings\?linear=connected/);
-    await expect(page.getByText('Linear is connected. New reports will go there.')).toBeVisible();
+    await expect(page.getByText('Linear is connected. New feedback will go there.')).toBeVisible();
     await expect(section.getByRole('link', { name: 'Otto Test' })).toBeVisible();
     await expect(
       section.getByText('Added as customer requests on the existing issue.'),
@@ -89,7 +89,7 @@ test.describe('Linear', () => {
     await page.goto('/workspaces/aux/settings');
     const section = page.getByRole('region', { name: 'Linear' });
     await section.getByRole('button', { name: 'Disconnect' }).click();
-    await expect(page.getByText('Linear is disconnected. Reports stay in Otto.')).toBeVisible();
+    await expect(page.getByText('Linear is disconnected. Feedback stays in Otto.')).toBeVisible();
     await expect(section.getByRole('link', { name: 'Connect Linear' })).toBeVisible();
     await expectAccessible(page);
   });

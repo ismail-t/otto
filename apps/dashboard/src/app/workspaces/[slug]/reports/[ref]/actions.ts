@@ -32,7 +32,7 @@ export async function sendReportAction(
     .from(submissions)
     .where(inWorkspace(submissions, workspace.id, eq(submissions.id, submissionId)));
   if (row?.status !== 'triaged') {
-    return { status: 'error', message: 'Only reports Otto has finished reading can be sent.' };
+    return { status: 'error', message: 'Only feedback Otto has finished reading can be sent.' };
   }
   await db.insert(submissionEvents).values({
     workspaceId: workspace.id,

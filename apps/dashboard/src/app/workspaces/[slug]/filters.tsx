@@ -34,7 +34,7 @@ export function InboxFilters({ projects, values }: Props) {
   };
 
   return (
-    <search aria-label="Filter reports">
+    <search aria-label="Filter feedback">
       <form
         ref={form}
         className="flex flex-wrap items-center gap-2"
@@ -50,7 +50,7 @@ export function InboxFilters({ projects, values }: Props) {
             aria-hidden="true"
           />
           <label htmlFor="q" className="sr-only">
-            Search reports
+            Search feedback
           </label>
           <Input
             id="q"

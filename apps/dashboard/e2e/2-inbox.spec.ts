@@ -7,13 +7,13 @@ test.describe('inbox (D-01) and report page (D-02)', () => {
   });
 
   test('shows open reports with their status, and counts per tab', async ({ page }) => {
-    const nav = page.getByRole('navigation', { name: 'Report status' });
+    const nav = page.getByRole('navigation', { name: 'Feedback status' });
     await expect(nav.getByRole('link', { name: /Open\s*5/ })).toHaveAttribute(
       'aria-current',
       'page',
     );
     await expect(nav.getByRole('link', { name: /All\s*10/ })).toBeVisible();
-    const reports = page.getByRole('table', { name: 'Reports' });
+    const reports = page.getByRole('table', { name: 'Feedback' });
     await expect(reports.getByRole('row')).toHaveCount(6); // header + 5
     await expect(reports.getByText('Ready for Linear')).toBeVisible();
     await expectAccessible(page);
@@ -22,21 +22,21 @@ test.describe('inbox (D-01) and report page (D-02)', () => {
   test('searches and filters, keeping them in the address', async ({ page }) => {
     await page.getByRole('link', { name: /All\s*10/ }).click();
     await expect(page).toHaveURL(/view=all$/);
-    await page.getByLabel('Search reports').fill('reply email');
-    await page.getByLabel('Search reports').press('Enter');
+    await page.getByLabel('Search feedback').fill('reply email');
+    await page.getByLabel('Search feedback').press('Enter');
     await expect(page).toHaveURL(/view=all&q=reply\+email/);
     await expect(page.getByRole('link', { name: /Contact form confirms sending/ })).toBeVisible();
-    await expect(page.getByRole('table', { name: 'Reports' }).getByRole('row')).toHaveCount(2);
+    await expect(page.getByRole('table', { name: 'Feedback' }).getByRole('row')).toHaveCount(2);
 
-    await page.getByLabel('Search reports').fill('no such words anywhere');
-    await page.getByLabel('Search reports').press('Enter');
-    await expect(page.getByText('No matching reports')).toBeVisible();
+    await page.getByLabel('Search feedback').fill('no such words anywhere');
+    await page.getByLabel('Search feedback').press('Enter');
+    await expect(page.getByText('No matching feedback')).toBeVisible();
     await page.getByRole('link', { name: 'Clear filters' }).click();
     await expect(page).toHaveURL(/\/workspaces\/aux\?view=all$/);
 
     await page.getByLabel('Type').selectOption('praise');
     await expect(page).toHaveURL(/type=praise/);
-    await expect(page.getByRole('table', { name: 'Reports' }).getByRole('row')).toHaveCount(2);
+    await expect(page.getByRole('table', { name: 'Feedback' }).getByRole('row')).toHaveCount(2);
   });
 
   test('opens a report with what was said, the write-up and where it came from', async ({
@@ -62,20 +62,22 @@ test.describe('inbox (D-01) and report page (D-02)', () => {
   });
 
   test('ignores reports in bulk and restores them', async ({ page }) => {
-    const table = page.getByRole('table', { name: 'Reports' });
+    const table = page.getByRole('table', { name: 'Feedback' });
     await table.getByRole('checkbox', { name: 'Select OT-000006' }).check();
     await table.getByRole('checkbox', { name: 'Select OT-000007' }).check();
     await expect(page.getByText('2 selected')).toBeVisible();
     await page.getByRole('button', { name: 'Ignore' }).click();
-    await expect(page.getByText('2 reports ignored.')).toBeVisible();
+    await expect(page.getByText('2 items ignored.')).toBeVisible();
     await expect(table.getByText('OT-000006')).toHaveCount(0);
 
     await page.getByRole('link', { name: /Ignored\s*3/ }).click();
     await page.getByRole('checkbox', { name: 'Select OT-000006' }).check();
     await page.getByRole('button', { name: 'Restore' }).click();
-    await expect(page.getByText('1 report restored.')).toBeVisible();
+    await expect(page.getByText('1 item restored.')).toBeVisible();
     await page.getByRole('link', { name: /Open\s*4/ }).click();
-    await expect(page.getByRole('table', { name: 'Reports' }).getByText('OT-000006')).toBeVisible();
+    await expect(
+      page.getByRole('table', { name: 'Feedback' }).getByText('OT-000006'),
+    ).toBeVisible();
   });
 
   test('another workspace has its own inbox', async ({ page }) => {

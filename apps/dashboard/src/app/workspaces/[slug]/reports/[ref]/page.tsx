@@ -20,7 +20,7 @@ import { getRuntime } from '@/server/runtime';
 import { requireUser } from '@/server/session';
 import { SendButton } from './send-button';
 
-export const metadata = { title: 'Report · Otto' };
+export const metadata = { title: 'Feedback · Otto' };
 
 const DECISIONS = {
   merge: 'Same problem as an open issue: added to it as a customer request',
@@ -67,7 +67,7 @@ function NotInLinear({
     </Link>
   );
   if (status === 'ignored') {
-    return <p className="text-sm text-muted">Ignored reports are not sent to Linear.</p>;
+    return <p className="text-sm text-muted">Ignored feedback is not sent to Linear.</p>;
   }
   if (status !== 'triaged') {
     return <p className="text-sm text-muted">Otto sends this to Linear once it has read it.</p>;
@@ -189,7 +189,7 @@ export default async function ReportPage({
                         <span className="text-xs text-muted">
                           {step.source.kind === 'trail'
                             ? `(action ${step.source.index + 1} below)`
-                            : `(from the report: “${step.source.quote}”)`}
+                            : `(from the feedback: “${step.source.quote}”)`}
                         </span>
                       </li>
                     ))}
@@ -219,15 +219,15 @@ export default async function ReportPage({
             <Section title="Otto's write-up">
               <p className="text-muted">
                 {s.status === 'new' || s.status === 'processing'
-                  ? 'Otto is still reading this report.'
-                  : 'No AI write-up: this report goes to Linear in the reporter’s own words.'}
+                  ? 'Otto is still reading this feedback.'
+                  : 'No AI write-up: this feedback goes to Linear in the sender’s own words.'}
               </p>
             </Section>
           )}
 
           <Section title="Screenshot">
             {shot ? (
-              <Screenshot src={shot} alt={`Screenshot the reporter sent with ${s.ref}`} />
+              <Screenshot src={shot} alt={`Screenshot sent with ${s.ref}`} />
             ) : (
               <p className="text-muted">
                 {ev?.screenshotKey

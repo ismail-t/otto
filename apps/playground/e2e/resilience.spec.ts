@@ -65,7 +65,7 @@ test('rate limiting shows a calm message', async ({ page }) => {
   await message(page).fill('Hello');
   await sendButton(page).click();
   await expect(panel(page).getByRole('alert')).toContainText(
-    'Too many reports from here just now.',
+    'Too much feedback from here just now.',
   );
   await expect(launcher(page)).toBeVisible();
 });
