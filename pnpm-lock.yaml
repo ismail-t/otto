@@ -29,6 +29,9 @@ importers:
       '@otto/ingest':
         specifier: workspace:*
         version: link:../../packages/ingest
+      '@otto/linear':
+        specifier: workspace:*
+        version: link:../../packages/linear
       '@otto/storage':
         specifier: workspace:*
         version: link:../../packages/storage
@@ -230,6 +233,9 @@ importers:
       '@otto/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@otto/linear':
+        specifier: workspace:*
+        version: link:../../packages/linear
       '@otto/redact':
         specifier: workspace:*
         version: link:../../packages/redact
@@ -358,6 +364,28 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      '@otto/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: ^24.19.5
+        version: 24.19.5
+      typescript:
+        specifier: ^7.1.2
+        version: 7.1.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(happy-dom@21.0.4)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+
+  packages/linear:
+    dependencies:
+      '@linear/sdk':
+        specifier: ^104.3.0
+        version: 104.3.0(graphql@17.1.0)
+      '@otto/types':
+        specifier: workspace:*
+        version: link:../types
     devDependencies:
       '@otto/config':
         specifier: workspace:*
@@ -1213,6 +1241,11 @@ packages:
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
 
+  '@graphql-typed-document-node/core@3.3.0':
+    resolution: {integrity: sha512-crK4T0JUWj6LdSnXeSRgjXk3oJ36YfeTkJSDDjCv/K7n6gW9Nb+hzfzMaaJLuR3rQNduQQY8LywKILaK0UmWVQ==}
+    peerDependencies:
+      graphql: ^0.8.0 || ^0.9.0 || ^0.10.0 || ^0.11.0 || ^0.12.0 || ^0.13.0 || ^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0
+
   '@grpc/grpc-js@1.14.7':
     resolution: {integrity: sha512-W4W/fcBMGRVtG6dW2c7cw2mnpS3hvbBd+oQXjh2iYFTZDk1JJmcNqkM5KSaPubQpamlUUurrlb7G1s9NJeERmQ==}
     engines: {node: '>=12.10.0'}
@@ -1414,6 +1447,10 @@ packages:
 
   '@js-sdsl/ordered-map@4.4.2':
     resolution: {integrity: sha512-iUKgm52T8HOE/makSxjqoWhe95ZJA1/G1sYsGev2JDKUSS14KAgg1LHb+Ba+IPow0xflbnSkOsZcO08C7w1gYw==}
+
+  '@linear/sdk@104.3.0':
+    resolution: {integrity: sha512-3aEft4UW849SzgfFVzjNFKB75tDudmw14H/kT4yGR8fe8YIn0uH+C48mj/ASNOgUNEKzItSKiSLX4fWGQ2egmw==}
+    engines: {node: ^20.19.0 || >=22.12.0}
 
   '@next/env@16.5.3':
     resolution: {integrity: sha512-nbG6LWUHzmaOmclRdHMWDlSUXqnCcYGlnDjSWCWt5YeuKNsRec3GQaBuG6mdK1lDYPnGTm6eurl7qbI4rwadwA==}
@@ -3754,6 +3791,10 @@ packages:
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
 
+  graphql@17.1.0:
+    resolution: {integrity: sha512-JKCOa7rSQNrket/JFhuua86hljUO+IIpyUHfKxlKD6FEfbrLX8jc1FDrA0KPKI+s8OspBCF/5npYccAICHXPpQ==}
+    engines: {node: ^22.0.0 || ^24.0.0 || >=26.0.0}
+
   happy-dom@21.0.4:
     resolution: {integrity: sha512-tFm+GaLBgo6o0awHnvHaNoraVo27qJ+2tZEtZ+cIa08hXbeitrxAJajLI05hsUy/2/YTKcUjQYzHe5mCcraLBw==}
     engines: {node: '>=20.0.0'}
@@ -5074,6 +5115,10 @@ snapshots:
 
   '@floating-ui/utils@0.2.13': {}
 
+  '@graphql-typed-document-node/core@3.3.0(graphql@17.1.0)':
+    dependencies:
+      graphql: 17.1.0
+
   '@grpc/grpc-js@1.14.7':
     dependencies:
       '@grpc/proto-loader': 0.8.1
@@ -5221,6 +5266,12 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   '@js-sdsl/ordered-map@4.4.2': {}
+
+  '@linear/sdk@104.3.0(graphql@17.1.0)':
+    dependencies:
+      '@graphql-typed-document-node/core': 3.3.0(graphql@17.1.0)
+    transitivePeerDependencies:
+      - graphql
 
   '@next/env@16.5.3': {}
 
@@ -7530,6 +7581,8 @@ snapshots:
   google-logging-utils@2.4.0: {}
 
   graceful-fs@4.2.12: {}
+
+  graphql@17.1.0: {}
 
   happy-dom@21.0.4:
     dependencies:

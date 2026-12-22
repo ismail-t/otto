@@ -23,6 +23,7 @@ export async function getReport(db: Database, workspaceId: string, ref: string) 
     .select({
       submission: submissions,
       projectName: projects.name,
+      projectTeamId: projects.linearTeamId,
       reporter: {
         name: reporters.name,
         email: reporters.email,

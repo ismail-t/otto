@@ -101,11 +101,22 @@ export const linearConnections = pgTable(
     workspaceId: workspaceRef().unique(),
     linearOrgId: text('linear_org_id').notNull(),
     linearOrgName: text('linear_org_name'),
+    /** For links to the organization, for example https://linear.app/<url_key>. */
+    linearOrgUrlKey: text('linear_org_url_key'),
     accessTokenEnc: text('access_token_enc').notNull(),
     refreshTokenEnc: text('refresh_token_enc'),
     tokenExpiresAt: tstz('token_expires_at'),
     scopes: text('scopes').array().notNull().default(sql`'{}'::text[]`),
     webhookId: text('webhook_id'),
+    /**
+     * Whether this Linear plan takes Customer Requests (L-03). Null until the
+     * first merge tries one; false means merges become comments instead.
+     */
+    customerRequests: boolean('customer_requests'),
+    /** Issues changed after this time are fetched by the next sync. */
+    lastSyncedAt: tstz('last_synced_at'),
+    /** Error code from the last failed call (for example auth_failed), shown in Settings. */
+    lastError: text('last_error'),
     status: text('status', { enum: LINEAR_CONNECTION_STATUSES }).notNull().default('active'),
     connectedByUserId: uuid('connected_by_user_id').references(() => users.id, {
       onDelete: 'set null',

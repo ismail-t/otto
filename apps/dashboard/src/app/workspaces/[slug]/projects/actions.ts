@@ -4,10 +4,12 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { getWorkspaceBySlug } from '@/server/inbox';
+import { getLinearStatus, linearTeams } from '@/server/linear';
 import {
   createProject,
   parseAllowedDomains,
   parseSelectors,
+  setLinearTeam,
   updateProject,
 } from '@/server/projects';
 import { getRuntime } from '@/server/runtime';
@@ -117,4 +119,36 @@ export async function saveProjectAction(
   revalidatePath(`/workspaces/${slug}/projects`);
   revalidatePath(`/workspaces/${slug}/projects/${id}`);
   return { status: 'saved' };
+}
+
+export interface TeamState {
+  status: 'idle' | 'saved' | 'error';
+  message?: string;
+  /** Reports that were waiting for a team and are now on their way. */
+  sent?: number;
+}
+
+export async function saveLinearTeamAction(
+  slug: string,
+  id: string,
+  _prev: TeamState,
+  form: FormData,
+): Promise<TeamState> {
+  const { db, workspace } = await workspaceFor(slug);
+  const { deps, jobs } = getRuntime();
+  const teamId = String(form.get('team') ?? '');
+  const teams = await linearTeams(deps, workspace.id);
+  if (!teams)
+    return { status: 'error', message: 'Linear is not connected. Connect it in Settings.' };
+  if (teamId && !teams.some((t) => t.id === teamId)) {
+    return { status: 'error', message: 'That team is no longer in Linear. Pick another.' };
+  }
+  if (!(await setLinearTeam(db, workspace.id, id, teamId || null))) {
+    return { status: 'error', message: 'Project not found.' };
+  }
+  let sent = 0;
+  const connection = await getLinearStatus(db, workspace.id);
+  if (teamId && connection) sent = await jobs.sendWaiting(workspace.id, id, connection.connectedAt);
+  revalidatePath(`/workspaces/${slug}/projects/${id}`);
+  return { status: 'saved', sent };
 }

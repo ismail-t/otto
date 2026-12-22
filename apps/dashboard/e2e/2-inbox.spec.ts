@@ -51,7 +51,7 @@ test.describe('inbox (D-01) and report page (D-02)', () => {
       page.getByText('Contact form says sent but I never got a reply email'),
     ).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Steps to reproduce' })).toBeVisible();
-    await expect(page.getByText('Not in Linear yet')).toBeVisible();
+    await expect(page.getByText(/Not in Linear. Connect Linear in Settings/)).toBeVisible();
     await expectAccessible(page);
 
     // A report that sent console errors and failed requests shows them.

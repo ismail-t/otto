@@ -16,6 +16,7 @@
     "@otto/ai": "workspace:*",
     "@otto/db": "workspace:*",
     "@otto/ingest": "workspace:*",
+    "@otto/linear": "workspace:*",
     "@otto/storage": "workspace:*",
     "@otto/types": "workspace:*",
     "@otto/worker": "workspace:*",

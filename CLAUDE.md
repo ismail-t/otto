@@ -64,7 +64,7 @@ Node 24 (`nvm use`), pnpm 10. Run from the repo root.
 - `pnpm dev`: dashboard and ingest API on http://localhost:3000 (`/v1/*`)
 - `pnpm smoke:ingest`: real HTTP checks against a running server (`SMOKE_URL` to point elsewhere). Writes rows marked `[smoke test]`
 - `pnpm --filter @otto/widget build`: build the widget and enforce the bundle budgets (fails if over)
-- `pnpm e2e`: build the widget, then run Playwright against `apps/playground` with an in-memory API, and against the dashboard on an in-memory Postgres (`apps/dashboard/e2e/db-server.ts`), with fake AI and local files (no Neon, no R2, no cost). First time: `pnpm --filter @otto/playground exec playwright install chromium`
+- `pnpm e2e`: build the widget, then run Playwright against `apps/playground` with an in-memory API, and against the dashboard on an in-memory Postgres (`apps/dashboard/e2e/db-server.ts`), with fake AI, a fake Linear (`e2e/linear-server.ts`) and local files (no Neon, no R2, no Linear, no cost). First time: `pnpm --filter @otto/playground exec playwright install chromium`
 - `pnpm dev` dashboard sign-in: enter an `AUTH_ALLOWED_EMAIL_DOMAINS` address; until Resend (M8), the sign-in link is printed in the dashboard's terminal
 - `pnpm dev` also starts the playground on http://localhost:5173, a sample host app loading the widget from the dashboard on :3000
 - `pnpm dev` also starts the Inngest dev server (http://localhost:8288), which runs the AI pipeline served at `/api/inngest`. Needs `INNGEST_DEV=1`
@@ -90,3 +90,9 @@ Database tests run on PGlite (in-process Postgres with pgvector), so they need n
 - Widget: `src/core` is the loader (capture, launcher, API; every byte counts against 5 KB); `src/ui` is the lazy panel (Preact + Tailwind compiled into the shadow root). Wrap every entry point and listener with `guard()` or the UI's `act()`.
 - Widget sizes are in px, never rem: the host's root font size must not change the widget. The look and tokens are in `docs/DESIGN.md`; brand colours go through `accentTokens()` for contrast.
 - The dashboard serves the widget at `/w/v1/` from a git-ignored copy (`apps/dashboard/scripts/copy-widget.ts`, run by its `dev` and `build`).
+- Linear: `packages/linear` holds OAuth, the GraphQL calls (`LinearApi`, wrapped by `retrying()`), webhook checks and the issue text. Tests use its fake Linear (`@otto/linear/testing`), never the real API. The worker's `apps/worker/src/linear.ts` sends reports and syncs issues; Inngest gives the per-workspace queue (concurrency 1, throttled).
+- Every Linear object Otto creates gets an ID from `linearIdFor(kind, submissionId)`, so a retried send never makes a second issue, comment or customer request.
+- Linear tokens are encrypted (`encryptSecret`, `ENCRYPTION_KEY`) and never leave the server. Issue text never includes the reporter's email. Linear issue text is redacted before it is embedded.
+- Only reports created after a workspace connected Linear are sent automatically; older ones have a "Send to Linear" button. Merges become Customer Requests, or comments when the Linear plan has none (`linear_connections.customer_requests`).
+- Dashboard background work goes through `getRuntime().jobs` (Inngest events). `OTTO_RUN_JOBS_INLINE=1` runs it inside the request, for e2e only.
+- Queries the e2e database answers over its socket must not return `vector` columns (the socket stalls); select the columns you need.

@@ -15,6 +15,7 @@
   "dependencies": {
     "@otto/ai": "workspace:*",
     "@otto/db": "workspace:*",
+    "@otto/linear": "workspace:*",
     "@otto/redact": "workspace:*",
     "@otto/storage": "workspace:*",
     "@otto/types": "workspace:*",

@@ -14,9 +14,11 @@ import {
   TYPE_LABELS,
 } from '@/lib/labels';
 import { getWorkspaceBySlug } from '@/server/inbox';
+import { getLinearStatus } from '@/server/linear';
 import { getReport, screenshotUrl } from '@/server/report';
 import { getRuntime } from '@/server/runtime';
 import { requireUser } from '@/server/session';
+import { SendButton } from './send-button';
 
 export const metadata = { title: 'Report · Otto' };
 
@@ -25,6 +27,69 @@ const DECISIONS = {
   possible_duplicate: 'Possibly the same problem: sent as a new issue, linked to the closest match',
   new: 'A new problem',
 } as const;
+
+const LINK_KINDS = {
+  created: 'new issue',
+  merged: 'added to issue',
+  related: 'new issue, related',
+} as const;
+
+const LINEAR_STATES = {
+  triage: 'in triage',
+  backlog: 'backlog',
+  unstarted: 'to do',
+  started: 'in progress',
+  completed: 'done',
+  canceled: 'canceled',
+} as const;
+
+function NotInLinear({
+  slug,
+  submissionId,
+  status,
+  connected,
+  autoSends,
+  hasTeam,
+}: {
+  slug: string;
+  submissionId: string;
+  status: string;
+  connected: boolean;
+  autoSends: boolean;
+  hasTeam: boolean;
+}) {
+  const settings = (
+    <Link
+      href={`/workspaces/${slug}/settings`}
+      className="font-semibold text-accent-text hover:underline"
+    >
+      Settings
+    </Link>
+  );
+  if (status === 'ignored') {
+    return <p className="text-sm text-muted">Ignored reports are not sent to Linear.</p>;
+  }
+  if (status !== 'triaged') {
+    return <p className="text-sm text-muted">Otto sends this to Linear once it has read it.</p>;
+  }
+  if (!connected) {
+    return (
+      <p className="text-sm text-muted">Not in Linear. Connect Linear in {settings} to send it.</p>
+    );
+  }
+  return (
+    <>
+      <p className="text-sm text-muted">
+        {!hasTeam
+          ? 'Waiting for a Linear team: choose one on the project’s page.'
+          : autoSends
+            ? 'On its way to Linear.'
+            : 'Not in Linear: it arrived before Linear was connected.'}
+      </p>
+      <SendButton slug={slug} submissionId={submissionId} />
+    </>
+  );
+}
 
 export default async function ReportPage({
   params,
@@ -40,6 +105,7 @@ export default async function ReportPage({
   if (!report) notFound();
 
   const { submission: s, ai, evidence: ev } = report;
+  const linear = await getLinearStatus(db, workspace.id);
   const shot = await screenshotUrl(storage, ev?.screenshotKey);
   // Captured lists never change order, so their position is a stable key.
   const numbered = <T,>(list: T[]) => list.map((item, n) => ({ item, n }));
@@ -236,14 +302,23 @@ export default async function ReportPage({
                     ) : (
                       <span className="font-semibold">{l.identifier}</span>
                     )}
-                    <span className="text-muted"> · {l.kind.replaceAll('_', ' ')}</span>
+                    <span className="text-muted">
+                      {' '}
+                      · {LINK_KINDS[l.kind]}
+                      {l.state && ` · ${LINEAR_STATES[l.state]}`}
+                    </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted">
-                Not in Linear yet. Sending arrives with Linear setup.
-              </p>
+              <NotInLinear
+                slug={slug}
+                submissionId={s.id}
+                status={s.status}
+                connected={linear?.status === 'active'}
+                autoSends={Boolean(linear && s.createdAt >= linear.connectedAt)}
+                hasTeam={Boolean(report.projectTeamId)}
+              />
             )}
           </Section>
 
@@ -337,10 +412,14 @@ export default async function ReportPage({
 }
 
 function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+  // Titles are unique on the page, so they make stable heading IDs.
+  const id = `section-${title.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')}`;
   return (
-    <section className="rounded-xl border border-line bg-panel p-5">
+    <section className="rounded-xl border border-line bg-panel p-5" aria-labelledby={id}>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-lg font-strong">{title}</h2>
+        <h2 id={id} className="text-lg font-strong">
+          {title}
+        </h2>
         {note && <p className="text-xs text-muted">{note}</p>}
       </div>
       {children}

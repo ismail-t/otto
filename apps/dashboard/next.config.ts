@@ -6,6 +6,7 @@ const config: NextConfig = {
     '@otto/ai',
     '@otto/db',
     '@otto/ingest',
+    '@otto/linear',
     '@otto/redact',
     '@otto/storage',
     '@otto/types',
