@@ -1,9 +1,11 @@
 import { notFound } from 'next/navigation';
 import { getWorkspaceBySlug } from '@/server/inbox';
+import { getLinearStatus } from '@/server/linear';
 import { getRuntime } from '@/server/runtime';
 import { requireUser } from '@/server/session';
 import { monthlyUsage } from '@/server/usage';
 import { BudgetForm } from './budget-form';
+import { LinearSection } from './linear-section';
 
 export const metadata = { title: 'Settings · Otto' };
 
@@ -17,12 +19,20 @@ const TASKS = {
 const n = (v: number) => v.toLocaleString('en-GB');
 const usd = (v: number) => (v > 0 && v < 0.01 ? '< $0.01' : `$${v.toFixed(2)}`);
 
-export default async function SettingsPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function SettingsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ linear?: string }>;
+}) {
   await requireUser();
   const { slug } = await params;
-  const { db } = getRuntime();
+  const { linear: flash } = await searchParams;
+  const { db, linear } = getRuntime();
   const workspace = await getWorkspaceBySlug(db, slug);
   if (!workspace) notFound();
+  const linearStatus = await getLinearStatus(db, workspace.id);
   const usage = await monthlyUsage(db, workspace.id);
   const budget = workspace.aiMonthlyTokenBudget;
   const percent = budget > 0 ? Math.min(100, Math.round((usage.tokens / budget) * 100)) : 100;
@@ -38,6 +48,8 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
         <p className="text-sm text-muted">{workspace.name}</p>
         <h1 className="text-xl font-strong">Settings</h1>
       </header>
+
+      <LinearSection slug={slug} setUp={Boolean(linear)} status={linearStatus} flash={flash} />
 
       <section className="rounded-xl border border-line bg-panel p-5" aria-labelledby="ai-usage">
         <h2 id="ai-usage" className="text-lg font-strong">

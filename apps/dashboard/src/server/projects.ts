@@ -108,3 +108,18 @@ export function parseSelectors(input: string): { selectors: string[]; invalid: s
 export function installSnippet(appUrl: string, publicKey: string): string {
   return `<script async src="${appUrl}/w/v1/loader.js" data-project="${publicKey}"></script>`;
 }
+
+/** The Linear team new issues from this project go to (L-01). Null: none chosen. */
+export async function setLinearTeam(
+  db: Database,
+  workspaceId: string,
+  id: string,
+  teamId: string | null,
+): Promise<boolean> {
+  const rows = await db
+    .update(projects)
+    .set({ linearTeamId: teamId, linearTargetStateId: null })
+    .where(inWorkspace(projects, workspaceId, eq(projects.id, id)))
+    .returning({ id: projects.id });
+  return rows.length === 1;
+}

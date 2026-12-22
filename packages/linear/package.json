@@ -1,0 +1,25 @@
+{
+  "name": "@otto/linear",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@linear/sdk": "^104.3.0",
+    "@otto/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@otto/config": "workspace:*",
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

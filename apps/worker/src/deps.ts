@@ -1,6 +1,7 @@
 import type { Ai } from '@otto/ai';
 import type { Database } from '@otto/db';
 import type { Storage } from '@otto/storage';
+import type { LinearDeps } from './linear';
 
 export interface Logger {
   info(message: string, fields?: Record<string, unknown>): void;
@@ -22,6 +23,8 @@ export interface WorkerDeps {
   logger: Logger;
   now?: () => Date;
   fetch?: typeof fetch;
+  /** Undefined until the Linear OAuth app is set up (LINEAR_CLIENT_ID and _SECRET). */
+  linear?: LinearDeps;
 }
 
 /**
