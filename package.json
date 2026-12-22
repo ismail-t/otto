@@ -12,6 +12,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "e2e": "turbo run e2e",
+    "eval": "pnpm --filter @otto/ai eval",
     "lint": "biome check --error-on-warnings .",
     "format": "biome check --write .",
     "check": "pnpm lint && pnpm typecheck && pnpm test",

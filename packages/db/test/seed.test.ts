@@ -41,7 +41,7 @@ describe('seed', () => {
       reporters: 5,
       submissions: 10,
       evidence: 10,
-      ai_results: 5,
+      ai_results: 6,
       linear_links: 4,
       notifications: 3,
     });

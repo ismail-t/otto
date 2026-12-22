@@ -1,4 +1,3 @@
-import { createDb, databaseUrl, loadEnv, requireUrl } from '@otto/db';
 import {
   consoleLogger,
   createIngestApp,
@@ -6,29 +5,34 @@ import {
   type IngestApp,
   readIngestConfig,
 } from '@otto/ingest';
-import { createR2Storage, createUnconfiguredStorage, readR2Config } from '@otto/storage';
+import { sendSubmissionCreated } from '@otto/worker';
+import { getRuntime } from './runtime';
 
-// One instance per server process. Kept on globalThis so dev hot reloads do
-// not open a new database pool each time.
 const cache = globalThis as typeof globalThis & { __ottoIngest?: IngestApp };
+
+/** How long a submission request waits for Inngest. The sweep catches any miss. */
+const SEND_TIMEOUT_MS = 1_500;
 
 export function getIngestApp(): IngestApp {
   if (cache.__ottoIngest) return cache.__ottoIngest;
 
-  loadEnv();
-  const { db } = createDb(requireUrl(databaseUrl()));
-  const r2 = readR2Config(process.env);
-  if (!r2) consoleLogger.warn('storage_not_configured', { hint: 'Set R2_* in .env.local' });
-
+  const { db, storage, inngest } = getRuntime();
   cache.__ottoIngest = createIngestApp({
     db,
-    storage: r2 ? createR2Storage(r2) : createUnconfiguredStorage(),
+    storage,
     limiter: createPostgresRateLimiter(db, {
       onError: (err) => consoleLogger.error('rate_limiter_failed', { detail: String(err) }),
     }),
     config: readIngestConfig(process.env),
-    // Milestone 4: send the Inngest event that starts the AI pipeline.
-    onSubmissionCreated: undefined,
+    // Starts the AI pipeline. If Inngest is slow or down, the report is
+    // already saved and the five-minute sweep sends the event later.
+    onSubmissionCreated: (event) =>
+      Promise.race([
+        sendSubmissionCreated(inngest, event),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('inngest_send_timeout')), SEND_TIMEOUT_MS),
+        ),
+      ]),
   });
   return cache.__ottoIngest;
 }

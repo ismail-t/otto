@@ -55,7 +55,8 @@ export async function seed(db: Database, options: { region?: string } = {}): Pro
                 ]
               : [],
           priority: s.priority ?? null,
-          processedAt: s.ai ? d.at(s.hours + 0.01) : null,
+          screenReason: s.screenReason ?? null,
+          processedAt: s.ai || s.screenReason ? d.at(s.hours + 0.01) : null,
           createdAt: d.at(s.hours),
           updatedAt: d.at(s.hours),
         })),

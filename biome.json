@@ -32,7 +32,7 @@
   },
   "overrides": [
     {
-      "includes": ["**/test/**", "**/seed/**"],
+      "includes": ["**/test/**", "**/seed/**", "**/eval/**"],
       "linter": {
         "rules": {
           "style": {

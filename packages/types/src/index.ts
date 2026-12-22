@@ -25,6 +25,8 @@ export type TypeSource = (typeof TYPE_SOURCES)[number];
 export const SUBMISSION_STATUSES = [
   'new',
   'processing',
+  /** The AI pipeline is done; the report is ready for Linear (milestone 6). */
+  'triaged',
   'needs_info',
   'sent_to_linear',
   'merged',
@@ -50,6 +52,40 @@ export const SEVERITY_TO_LINEAR_PRIORITY = {
 
 export const SENTIMENTS = ['positive', 'neutral', 'negative'] as const;
 export type Sentiment = (typeof SENTIMENTS)[number];
+
+/** Why screening dropped a report (A-06). Ignored reports stay visible in the dashboard. */
+export const SCREEN_REASONS = ['empty', 'gibberish', 'spam', 'abuse', 'test'] as const;
+export type ScreenReason = (typeof SCREEN_REASONS)[number];
+
+/** The model calls `packages/ai` makes. */
+export const AI_TASKS = ['screen', 'understand', 'judge', 'embed'] as const;
+export type AiTask = (typeof AI_TASKS)[number];
+
+/**
+ * How one attempt at a model call ended. A failed first attempt is retried
+ * once; `over_budget` means the call was skipped because the workspace has
+ * spent its monthly token budget.
+ */
+export const AI_CALL_OUTCOMES = [
+  'ok',
+  'invalid_output',
+  'refused',
+  'error',
+  'over_budget',
+] as const;
+export type AiCallOutcome = (typeof AI_CALL_OUTCOMES)[number];
+
+/** The duplicate judge's answer for one candidate (A-04). */
+export const DUPLICATE_VERDICTS = ['same', 'related', 'different'] as const;
+export type DuplicateVerdict = (typeof DUPLICATE_VERDICTS)[number];
+
+/**
+ * What deduplication decided (A-04, D-03). `merge`: the same problem as an
+ * open issue, so it becomes a Customer Request there. `possible_duplicate`: a
+ * new issue, labelled and linked as related to the closest match.
+ */
+export const DUPLICATE_DECISIONS = ['merge', 'possible_duplicate', 'new'] as const;
+export type DuplicateDecision = (typeof DUPLICATE_DECISIONS)[number];
 
 /** D-06 */
 export const MEMBER_ROLES = ['owner', 'admin', 'member'] as const;
@@ -349,6 +385,16 @@ export interface WorkspaceSettings {
   notifyOnCanceled?: boolean;
   /** Prefix that turns a Linear comment into a question to the reporter. */
   reporterMentionPrefix?: string;
+  /** BCP 47 language that reports are translated into (A-08). Default `en`. */
+  language?: string;
+  /** Similarity thresholds for duplicate detection (A-04). Defaults 0.90 and 0.75. */
+  dedupe?: { mergeThreshold?: number; relatedThreshold?: number };
+  /**
+   * When a report's priority goes up one level (A-03): at least this many
+   * reports of the same problem (default 5), or an account paying at least
+   * this much a month in minor units (default 100000, so 1000.00).
+   */
+  priority?: { manyReports?: number; highMrrMinor?: number };
 }
 
 /** W-03, W-05 */

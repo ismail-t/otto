@@ -11,10 +11,13 @@
     "smoke:ingest": "tsx scripts/smoke-ingest.ts"
   },
   "dependencies": {
+    "@otto/ai": "workspace:*",
     "@otto/db": "workspace:*",
     "@otto/ingest": "workspace:*",
     "@otto/storage": "workspace:*",
     "@otto/types": "workspace:*",
+    "@otto/worker": "workspace:*",
+    "inngest": "^4.28.1",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

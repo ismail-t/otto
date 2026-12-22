@@ -13,6 +13,7 @@ const UNSCOPED = new Set(['workspaces', 'users', 'rate_limits']);
 describe('schema rules', () => {
   it('defines the expected tables', () => {
     expect(tables.map(getTableName).sort()).toEqual([
+      'ai_calls',
       'ai_results',
       'evidence',
       'friction_signals',

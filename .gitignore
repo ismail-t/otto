@@ -49,3 +49,6 @@ next-env.d.ts
 
 # Widget files copied into the dashboard (apps/dashboard/scripts/copy-widget.ts)
 apps/dashboard/public/w/
+
+# AI eval output
+packages/ai/eval/results/
