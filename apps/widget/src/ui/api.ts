@@ -1,4 +1,7 @@
 import {
+  FOLLOWUP_LIMITS,
+  type FollowupRequest,
+  type FollowupResponse,
   PUBLIC_KEY_HEADER,
   type SubmissionReceipt,
   UPLOAD_CONTENT_TYPES,
@@ -21,9 +24,9 @@ export class ApiFailure extends Error {
 
 const TIMEOUT_MS = 15_000;
 
-async function post<T>(core: Core, path: string, body: unknown): Promise<T> {
+async function post<T>(core: Core, path: string, body: unknown, timeout = TIMEOUT_MS): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeout);
   let res: Response;
   try {
     res = await fetch(`${core.apiUrl}${path}`, {
@@ -66,6 +69,28 @@ export async function uploadScreenshot(core: Core, blob: Blob): Promise<string> 
   }
   if (!res.ok) throw new ApiFailure('server', res.status);
   return ticket.key;
+}
+
+/**
+ * P-07: questions to ask before sending. Never throws and never waits more
+ * than a few seconds: any problem means no questions, and the feedback goes.
+ */
+export async function askFollowups(core: Core, draft: FollowupRequest): Promise<string[]> {
+  try {
+    const res = await post<FollowupResponse>(
+      core,
+      '/v1/followups',
+      draft,
+      FOLLOWUP_LIMITS.timeoutMs,
+    );
+    return Array.isArray(res.questions)
+      ? res.questions
+          .filter((q) => typeof q === 'string' && q.trim())
+          .slice(0, FOLLOWUP_LIMITS.questions)
+      : [];
+  } catch {
+    return [];
+  }
 }
 
 export function submit(core: Core, payload: unknown): Promise<SubmissionReceipt> {

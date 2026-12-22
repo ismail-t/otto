@@ -174,6 +174,7 @@ async function insertSubmission(
       source: p.source,
       promptEventId: p.promptEventId,
       url: p.evidence.env.url,
+      followups: p.followups,
       createdAt: now,
       updatedAt: now,
     });

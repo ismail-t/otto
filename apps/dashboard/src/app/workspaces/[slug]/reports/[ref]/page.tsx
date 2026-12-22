@@ -165,11 +165,16 @@ export default async function ReportPage({
               </p>
             )}
             {s.followups.length > 0 && (
-              <dl className="mt-3 space-y-2 border-t border-line pt-3 text-sm">
+              <dl
+                aria-label="Follow-up questions"
+                className="mt-3 space-y-2 border-t border-line pt-3 text-sm"
+              >
                 {s.followups.map((f) => (
-                  <div key={f.askedAt}>
+                  <div key={f.question}>
                     <dt className="text-muted">{f.question}</dt>
-                    <dd>{f.answer ?? <span className="text-muted">No answer</span>}</dd>
+                    <dd className="whitespace-pre-wrap">
+                      {f.answer ?? <span className="text-muted">Skipped</span>}
+                    </dd>
                   </div>
                 ))}
               </dl>

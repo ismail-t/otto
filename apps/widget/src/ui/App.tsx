@@ -3,6 +3,7 @@ import {
   type EnvInfo,
   FEEDBACK_TYPES,
   type FeedbackType,
+  FOLLOWUP_LIMITS,
   type NetworkEntry,
   type SubmissionReceipt,
   type TrailAction,
@@ -10,7 +11,7 @@ import {
 import type { TargetedEvent, TargetedKeyboardEvent } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Buffers, Core, OpenOptions } from '../core/types';
-import { ApiFailure, submit, uploadScreenshot } from './api';
+import { ApiFailure, askFollowups, submit, uploadScreenshot } from './api';
 import { describeElement, type Pinned } from './element';
 import { collectEnv } from './env';
 import { AlertIcon, CloseIcon, Mark, PinnedIcon, TargetIcon } from './icons';
@@ -127,6 +128,11 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
   const [invalid, setInvalid] = useState<{ text?: boolean; email?: boolean }>({});
   const [receipt, setReceipt] = useState<SubmissionReceipt | null>(null);
   const [evidence, setEvidence] = useState<Evidence | null>(null);
+  /** P-07: questions from the AI, shown once before sending. */
+  const [questions, setQuestions] = useState<string[]>([]);
+  const [answers, setAnswers] = useState<string[]>([]);
+  const asked = useRef(false);
+  const firstAnswer = useRef<HTMLTextAreaElement>(null);
 
   const clientId = useRef(newClientId());
   const returnTo = useRef<HTMLElement | null>(null);
@@ -139,7 +145,9 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
   const unpinButton = useRef<HTMLButtonElement>(null);
   const sentHeading = useRef<HTMLHeadingElement>(null);
   const pickCancel = useRef<HTMLButtonElement>(null);
-  const focusNext = useRef<'text' | 'unpin' | 'point' | 'sent' | 'cancel' | null>(null);
+  const focusNext = useRef<'text' | 'unpin' | 'point' | 'sent' | 'cancel' | 'followup' | null>(
+    null,
+  );
 
   const identity = core.identity();
   const identified = Boolean(identity.user);
@@ -225,6 +233,9 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
     setError(null);
     setInvalid({});
     setReceipt(null);
+    setQuestions([]);
+    setAnswers([]);
+    asked.current = false;
     clientId.current = newClientId();
   }
 
@@ -243,6 +254,7 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
       point: pointButton.current,
       sent: sentHeading.current,
       cancel: pickCancel.current,
+      followup: firstAnswer.current,
     }[which];
     if (el) {
       el.focus();
@@ -287,7 +299,7 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
 
   useEffect(() => () => stopPicking.current?.(), []);
 
-  const send = async () => {
+  const send = async (skip = false) => {
     if (step === 'sending') return;
     const body = text.trim();
     const mail = email.trim();
@@ -299,6 +311,34 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
 
     setError(null);
     setStep('sending');
+
+    // P-07: one round of questions, only when the AI finds the feedback vague.
+    if (core.config.followups && !asked.current) {
+      asked.current = true;
+      const asks = await askFollowups(core, {
+        text: body,
+        ...(type ? { type } : {}),
+        evidence: {
+          env: evidence.env,
+          console: evidence.console,
+          network: evidence.network,
+          trail: evidence.trail,
+          ...(pinned ? { element: pinned.info } : {}),
+        },
+      });
+      if (asks.length) {
+        setQuestions(asks);
+        setAnswers(asks.map(() => ''));
+        setStep('compose');
+        focusNext.current = 'followup';
+        return;
+      }
+    }
+
+    const followups = questions.map((question, i) => {
+      const answer = skip ? '' : (answers[i] ?? '').trim();
+      return answer ? { question, answer } : { question };
+    });
     try {
       let screenshotKey: string | undefined;
       if (shot?.status === 'ready') {
@@ -323,6 +363,7 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
           ...(id.context ? { context: id.context } : {}),
         },
         ...(screenshotKey ? { screenshotKey } : {}),
+        ...(followups.length ? { followups } : {}),
       });
       setReceipt(result);
       setStep('sent');
@@ -352,6 +393,17 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
     event.preventDefault();
     send().catch((err: unknown) => core.report('ui.submit', err));
   };
+
+  const skipFollowups = act('ui.followup.skip', () => {
+    send(true).catch((err: unknown) => core.report('ui.submit', err));
+  });
+
+  const backToCompose = act('ui.followup.back', () => {
+    setQuestions([]);
+    setAnswers([]);
+    setError(null);
+    focusNext.current = 'text';
+  });
 
   // W-07: keep Tab inside the dialog; Escape closes it.
   const onPanelKey = act('ui.keys', (event: TargetedKeyboardEvent<HTMLElement>) => {
@@ -410,9 +462,36 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
   if (pinned) items.push(t('item_element'));
   if (!consent) items.unshift(t('item_page'));
 
+  const errorBox = error && (
+    <div
+      role="alert"
+      class="flex gap-2.5 rounded-lg border border-err-line bg-err-bg px-3 py-2.5 text-sm text-err-fg"
+    >
+      <AlertIcon />
+      <span>{t(error)}</span>
+    </div>
+  );
+
+  const sendButton = (
+    <button
+      type="submit"
+      aria-disabled={step === 'sending' || undefined}
+      class={`rounded-lg bg-accent px-4 font-strong text-on-accent hover:bg-[color-mix(in_srgb,var(--o-accent)_86%,black)] ${
+        mobile ? 'min-h-12 text-[16px]' : 'min-h-11'
+      } ${step === 'sending' ? 'opacity-70' : ''}`}
+    >
+      {step === 'sending'
+        ? t('sending')
+        : error
+          ? t('retry')
+          : project
+            ? t('send', { project })
+            : t('sendFallback')}
+    </button>
+  );
+
   const side = core.config.branding.launcher?.position === 'bottom-left' ? 'left-6' : 'right-6';
   const showPanel = open && step !== 'picking';
-  const sending = step === 'sending';
 
   return (
     <div class="otto" data-theme={mode} style={vars}>
@@ -478,6 +557,53 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
                   {t('done')}
                 </button>
               </div>
+            ) : questions.length ? (
+              <form class="flex flex-col gap-3.5 p-4" noValidate onSubmit={onSubmit}>
+                <div>
+                  <h2 class="text-lg font-strong">{t('followupTitle')}</h2>
+                  <p class="mt-1 text-sm text-muted">{t('followupHint')}</p>
+                </div>
+                {questions.map((question, i) => (
+                  <div key={question} class="flex flex-col gap-1">
+                    <label for={`otto-followup-${i}`} class="font-semibold">
+                      {question}
+                    </label>
+                    <textarea
+                      id={`otto-followup-${i}`}
+                      ref={i === 0 ? firstAnswer : undefined}
+                      rows={2}
+                      maxLength={FOLLOWUP_LIMITS.answerMaxLength}
+                      value={answers[i] ?? ''}
+                      onInput={(e) => {
+                        const value = e.currentTarget.value;
+                        setAnswers((all) => all.map((a, j) => (j === i ? value : a)));
+                      }}
+                      class={`o-field w-full resize-y rounded-lg border border-field-line bg-field px-3 py-2 ${
+                        mobile ? 'text-[16px]' : ''
+                      }`}
+                    />
+                  </div>
+                ))}
+                {errorBox}
+                {sendButton}
+                <div class="-mt-1 flex flex-wrap justify-between gap-2 text-sm">
+                  <button
+                    type="button"
+                    onClick={backToCompose}
+                    class="min-h-9 rounded-md px-1 text-muted underline underline-offset-[3px] hover:text-fg"
+                  >
+                    {t('followupBack')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={skipFollowups}
+                    aria-disabled={step === 'sending' || undefined}
+                    class="min-h-9 rounded-md px-1 text-fg underline underline-offset-[3px]"
+                  >
+                    {t('followupSkip')}
+                  </button>
+                </div>
+              </form>
             ) : (
               <form class="flex flex-col gap-3.5 p-4" noValidate onSubmit={onSubmit}>
                 <label for="otto-text" class="text-lg font-strong">
@@ -634,31 +760,8 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
                   </div>
                 )}
 
-                {error && (
-                  <div
-                    role="alert"
-                    class="flex gap-2.5 rounded-lg border border-err-line bg-err-bg px-3 py-2.5 text-sm text-err-fg"
-                  >
-                    <AlertIcon />
-                    <span>{t(error)}</span>
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  aria-disabled={sending || undefined}
-                  class={`rounded-lg bg-accent px-4 font-strong text-on-accent hover:bg-[color-mix(in_srgb,var(--o-accent)_86%,black)] ${
-                    mobile ? 'min-h-12 text-[16px]' : 'min-h-11'
-                  } ${sending ? 'opacity-70' : ''}`}
-                >
-                  {sending
-                    ? t('sending')
-                    : error
-                      ? t('retry')
-                      : project
-                        ? t('send', { project })
-                        : t('sendFallback')}
-                </button>
+                {errorBox}
+                {sendButton}
               </form>
             )}
           </div>

@@ -162,6 +162,20 @@ describe('issue text', () => {
     expect(d).toContain('[OT-ABC123](https://otto.example/workspaces/aux/reports/OT-ABC123)');
   });
 
+  it('includes follow-up questions and answers under what they said [P-07]', () => {
+    const d = issueDescription(
+      report({
+        followups: [
+          { question: 'What were you trying to do?', answer: 'Export the filtered list' },
+          { question: 'What did you expect?' },
+        ],
+      }),
+    );
+    expect(d).toContain('**What were you trying to do?**\n> Export the filtered list');
+    expect(d).toContain('**What did you expect?**\n_Skipped_');
+    expect(d.indexOf('What were you trying to do?')).toBeLessThan(d.indexOf('— Ada Park'));
+  });
+
   it('never includes an email address it was not given, and names anonymous reporters as such', () => {
     const d = issueDescription(report({ reporterName: null, account: null }));
     expect(d).toContain('— Anonymous');

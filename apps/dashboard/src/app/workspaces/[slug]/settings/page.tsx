@@ -14,6 +14,7 @@ const TASKS = {
   understand: 'Writing up feedback',
   judge: 'Checking duplicates',
   embed: 'Finding similar feedback',
+  followup: 'Follow-up questions in the widget',
 } as const;
 
 const n = (v: number) => v.toLocaleString('en-GB');

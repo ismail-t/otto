@@ -24,6 +24,7 @@ describe('GET /v1/config', () => {
       maskSelectors: ['[data-private]', '.billing-details'],
       screenshots: true,
       projectName: 'AUX', // The display name, not the internal project name.
+      followups: false, // No follow-up service in this app.
     });
   });
 

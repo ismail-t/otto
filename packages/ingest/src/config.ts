@@ -5,6 +5,12 @@ export interface IngestConfig {
   ipRateLimitPerMinute: number;
   /** Upload URL requests per minute per client IP. */
   uploadIpRateLimitPerMinute: number;
+  /** P-07 follow-up checks per minute per client IP. */
+  followupIpRateLimitPerMinute: number;
+  /** P-07 follow-up checks per minute per project. */
+  followupProjectRateLimitPerMinute: number;
+  /** How long a follow-up check may take before the widget gets no questions. */
+  followupTimeoutMs: number;
   /** Widget error reports per minute per client IP. */
   widgetErrorIpRateLimitPerMinute: number;
   maxBodyBytes: number;
@@ -30,6 +36,9 @@ export function readIngestConfig(env: Record<string, string | undefined>): Inges
     projectRateLimitPerMinute: int(env.INGEST_RATE_LIMIT_PER_MINUTE, 60),
     ipRateLimitPerMinute: int(env.INGEST_IP_RATE_LIMIT_PER_MINUTE, 10),
     uploadIpRateLimitPerMinute: int(env.INGEST_UPLOAD_IP_RATE_LIMIT_PER_MINUTE, 20),
+    followupIpRateLimitPerMinute: int(env.INGEST_FOLLOWUP_IP_RATE_LIMIT_PER_MINUTE, 5),
+    followupProjectRateLimitPerMinute: int(env.INGEST_FOLLOWUP_RATE_LIMIT_PER_MINUTE, 30),
+    followupTimeoutMs: int(env.INGEST_FOLLOWUP_TIMEOUT_MS, 3_500),
     widgetErrorIpRateLimitPerMinute: int(env.INGEST_WIDGET_ERROR_IP_RATE_LIMIT_PER_MINUTE, 20),
     maxBodyBytes: int(env.INGEST_MAX_BODY_BYTES, 256 * 1024),
     ipHashSecret: ipHashSecret || 'otto-dev-only-ip-hash-secret',

@@ -98,6 +98,7 @@ export async function saveProjectAction(
     }
     values.screenshots = form.get('screenshots') === 'on';
     values.launcherHidden = form.get('launcherHidden') === 'on';
+    values.followups = form.get('followups') === 'on';
     return { status: 'error', errors, values };
   }
 
@@ -105,6 +106,7 @@ export async function saveProjectAction(
     name: name.data ?? '',
     allowedDomains: domains.domains,
     privacyMasks: { selectors: masks.selectors, screenshots: form.get('screenshots') === 'on' },
+    followups: form.get('followups') === 'on',
     branding: {
       displayName: displayName || undefined,
       brandColor: brandColor || undefined,

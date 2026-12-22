@@ -149,13 +149,20 @@ export function checkSteps(
 const BCP47 = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i;
 const nullIfBlank = (s: string | null) => (s && squash(s) ? squash(s) : null);
 
+/** Everything the reporter wrote: the feedback plus any follow-up answers. */
+export function reporterWords(report: Pick<ReportInput, 'text' | 'followups'>): string {
+  return [report.text, ...(report.followups ?? []).map((f) => f.answer ?? '')]
+    .filter((s) => s.trim())
+    .join('\n');
+}
+
 export function normalizeUnderstanding(
   out: UnderstandOutput,
-  report: Pick<ReportInput, 'text' | 'trail'>,
+  report: Pick<ReportInput, 'text' | 'trail' | 'followups'>,
   targetLanguage: string,
 ): Understanding {
   const { steps, dropped } = checkSteps(out.steps, {
-    text: report.text,
+    text: reporterWords(report),
     trailLength: report.trail.length,
   });
   const language = BCP47.test(out.language.trim()) ? out.language.trim() : null;

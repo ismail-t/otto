@@ -27,6 +27,8 @@ const WIDGET_DIST = resolve(import.meta.dirname, '../../widget/dist');
 
 const uploads = new Map<string, { type: string; bytes: Uint8Array }>();
 const logs: { level: string; message: string; fields?: Record<string, unknown> }[] = [];
+/** Drafts the follow-up check received, as the AI would get them (redacted). */
+const drafts: unknown[] = [];
 
 const storage: Storage = {
   async presignPut(key, { contentType }) {
@@ -66,9 +68,19 @@ const ingest = createIngestApp({
     projectRateLimitPerMinute: 10_000,
     uploadIpRateLimitPerMinute: 10_000,
     widgetErrorIpRateLimitPerMinute: 10_000,
+    followupIpRateLimitPerMinute: 10_000,
+    followupProjectRateLimitPerMinute: 10_000,
     projectCacheTtlMs: 0,
   },
   logger,
+  // P-07 stand-in for the AI: only "It's broken…" counts as vague, so other
+  // specs are never asked questions.
+  followup: async ({ draft }) => {
+    drafts.push(draft);
+    return /^it'?s broken/i.test(draft.text)
+      ? ['What were you trying to do?', 'What did you expect to happen instead?']
+      : [];
+  },
 });
 
 const cors = {
@@ -144,6 +156,7 @@ app.get('/__test/count', async (c) => {
 });
 
 app.get('/__test/logs', (c) => c.json(logs));
+app.get('/__test/followup-drafts', (c) => c.json(drafts));
 
 serve({ fetch: app.fetch, port: PORT }, () => {
   console.log(`e2e API on ${BASE}`);

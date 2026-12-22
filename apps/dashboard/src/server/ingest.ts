@@ -5,7 +5,7 @@ import {
   type IngestApp,
   readIngestConfig,
 } from '@otto/ingest';
-import { sendSubmissionCreated } from '@otto/worker';
+import { draftFollowups, sendSubmissionCreated } from '@otto/worker';
 import { getRuntime } from './runtime';
 
 const cache = globalThis as typeof globalThis & { __ottoIngest?: IngestApp };
@@ -16,7 +16,7 @@ const SEND_TIMEOUT_MS = 1_500;
 export function getIngestApp(): IngestApp {
   if (cache.__ottoIngest) return cache.__ottoIngest;
 
-  const { db, storage, inngest } = getRuntime();
+  const { db, storage, inngest, deps } = getRuntime();
   cache.__ottoIngest = createIngestApp({
     db,
     storage,
@@ -33,6 +33,8 @@ export function getIngestApp(): IngestApp {
           setTimeout(() => reject(new Error('inngest_send_timeout')), SEND_TIMEOUT_MS),
         ),
       ]),
+    // P-07: the fast model asks up to two questions when feedback is vague.
+    followup: ({ workspaceId, draft }) => draftFollowups(deps.ai, { workspaceId, draft }),
   });
   return cache.__ottoIngest;
 }
