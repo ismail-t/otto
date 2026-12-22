@@ -32,6 +32,8 @@ export interface ProjectSettings {
   allowedDomains: string[];
   privacyMasks: PrivacyMasks;
   branding: Branding;
+  /** P-07: ask follow-up questions in the widget when feedback is vague. */
+  followups?: boolean;
 }
 
 export async function updateProject(
@@ -48,6 +50,9 @@ export async function updateProject(
       name: settings.name,
       allowedDomains: settings.allowedDomains,
       privacyMasks: settings.privacyMasks,
+      ...(settings.followups === undefined
+        ? {}
+        : { promptSettings: { ...current.promptSettings, followups: settings.followups } }),
       // Keep branding fields this form doesn't edit (strings, logo, theme).
       branding: {
         ...current.branding,

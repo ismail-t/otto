@@ -1,5 +1,5 @@
 import { type Database, PUBLIC_KEY_PATTERN, projects } from '@otto/db';
-import type { Branding, PrivacyMasks } from '@otto/types';
+import type { Branding, PrivacyMasks, PromptSettings } from '@otto/types';
 import { eq } from 'drizzle-orm';
 
 export interface ProjectInfo {
@@ -9,6 +9,7 @@ export interface ProjectInfo {
   allowedDomains: string[];
   branding: Branding;
   privacyMasks: PrivacyMasks;
+  promptSettings: PromptSettings;
 }
 
 export interface ProjectResolver {
@@ -45,6 +46,7 @@ export function createProjectResolver(
           allowedDomains: projects.allowedDomains,
           branding: projects.branding,
           privacyMasks: projects.privacyMasks,
+          promptSettings: projects.promptSettings,
           archivedAt: projects.archivedAt,
         })
         .from(projects)

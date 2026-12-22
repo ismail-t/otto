@@ -8,6 +8,7 @@ import {
   submissions,
   workspaces,
 } from '@otto/db';
+import { redactText } from '@otto/redact';
 import { redactSubmission } from '@otto/redact/evidence';
 import type { Storage } from '@otto/storage';
 import type { WorkspaceSettings } from '@otto/types';
@@ -51,6 +52,7 @@ export async function loadReport(
       status: submissions.status,
       source: submissions.source,
       url: submissions.url,
+      followups: submissions.followups,
       createdAt: submissions.createdAt,
       ev: evidence,
       plan: hostAccounts.plan,
@@ -135,6 +137,10 @@ export async function loadReport(
     trail: e.trail,
     context: e.context,
     account: row.plan ? { plan: row.plan } : undefined,
+    followups: row.followups.map((f) => ({
+      question: f.question,
+      answer: f.answer ? redactText(f.answer) : undefined,
+    })),
   };
 
   return {

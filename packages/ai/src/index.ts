@@ -38,10 +38,18 @@ export {
   type Thresholds,
   thresholdsFrom,
 } from './tasks/dedupe';
+export {
+  cleanQuestions,
+  FOLLOWUP_PROMPT_VERSION,
+  type FollowupInput,
+  type FollowupResult,
+  followupQuestions,
+} from './tasks/followup';
 export { type ScreenResult, screen, screenByRules } from './tasks/screen';
 export {
   checkSteps,
   normalizeUnderstanding,
+  reporterWords,
   shortenTitle,
   UNDERSTAND_PROMPT_VERSION,
   type Understanding,

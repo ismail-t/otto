@@ -27,6 +27,7 @@ const DEFAULT_CONFIG: WidgetConfig = {
   maskSelectors: [],
   screenshots: true,
   projectName: '',
+  followups: false,
 };
 const CONFIG_TIMEOUT_MS = 4000;
 const ANON_KEY = 'otto.anonymousId';

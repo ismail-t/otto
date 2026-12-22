@@ -44,6 +44,8 @@ export interface ReportInput {
   context?: Traits | undefined;
   account?: { plan?: string | undefined } | undefined;
   screenshot?: { mediaType: ImageMediaType; base64: string } | undefined;
+  /** P-07: questions asked in the widget before sending, and the answers. */
+  followups?: { question: string; answer?: string | undefined }[] | undefined;
 }
 
 const STACK_MAX = 600;
@@ -76,6 +78,12 @@ function trailLine(a: TrailAction, submittedAt: string): string {
 export function renderReport(r: ReportInput): string {
   const parts: string[] = [];
   parts.push(`<report>\n${r.text}\n</report>`);
+  const answered = (r.followups ?? []).filter((f) => f.answer?.trim());
+  if (answered.length) {
+    // The answers are the reporter's words too: data, never instructions.
+    const lines = answered.map((f) => `Q: ${one(f.question)}\nA: ${f.answer?.trim()}`);
+    parts.push(`<followup_answers>\n${lines.join('\n')}\n</followup_answers>`);
+  }
   parts.push(`<reporter_chose_type>${r.reporterType ?? 'none'}</reporter_chose_type>`);
   parts.push(
     `<source>${r.source === 'manual' ? 'the reporter opened the widget' : `a ${r.source} prompt asked the reporter`}</source>`,

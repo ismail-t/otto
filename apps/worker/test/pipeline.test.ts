@@ -219,6 +219,22 @@ describe('processSubmission', () => {
     expect(sent).toContain('<account_plan>pro</account_plan>');
   });
 
+  it('gives the follow-up answers to the write-up, redacted [P-07]', async () => {
+    const { deps, fake, submit } = await setup();
+    const ids = await submit({
+      text: "It's broken",
+      followups: [
+        { question: 'What were you trying to do?', answer: 'Export the list, mail jo@example.com' },
+      ],
+    });
+    await processSubmission(deps, ids, inlineStep);
+    const understand = fake.requests.find((r) => r.task === 'understand');
+    const text = JSON.stringify(understand?.content);
+    expect(text).toContain('<followup_answers>');
+    expect(text).toContain('Export the list');
+    expect(text).not.toContain('jo@example.com');
+  });
+
   it('ignores a test report, with the reason, and makes no understanding call', async () => {
     const { db, deps, ledger, submit } = await setup();
     const ids = await submit({ text: '[smoke test] please ignore' });

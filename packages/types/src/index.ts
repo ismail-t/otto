@@ -58,7 +58,7 @@ export const SCREEN_REASONS = ['empty', 'gibberish', 'spam', 'abuse', 'test'] as
 export type ScreenReason = (typeof SCREEN_REASONS)[number];
 
 /** The model calls `packages/ai` makes. */
-export const AI_TASKS = ['screen', 'understand', 'judge', 'embed'] as const;
+export const AI_TASKS = ['screen', 'understand', 'judge', 'embed', 'followup'] as const;
 export type AiTask = (typeof AI_TASKS)[number];
 
 /**
@@ -170,6 +170,38 @@ export const CAPTURE_LIMITS = {
   contextKeys: 50,
 } as const;
 
+/**
+ * P-07: live follow-up questions before sending. One round only: the widget
+ * asks, the person answers or skips, then the feedback is sent.
+ */
+export const FOLLOWUP_LIMITS = {
+  questions: 2,
+  questionMaxLength: 200,
+  answerMaxLength: 1000,
+  /** Below this actionability (0 to 1) the AI asks questions. */
+  threshold: 0.6,
+  /** The widget sends without questions if the check takes longer. */
+  timeoutMs: 4000,
+} as const;
+
+/** Body of `POST /v1/followups`: the draft, before it is sent. */
+export interface FollowupRequest {
+  text: string;
+  type?: FeedbackType;
+  evidence: {
+    env: EnvInfo;
+    console?: ConsoleEntry[];
+    network?: NetworkEntry[];
+    trail?: TrailAction[];
+    element?: ElementInfo;
+  };
+}
+
+export interface FollowupResponse {
+  /** Empty when the feedback is clear enough, or when the check could not run. */
+  questions: string[];
+}
+
 // ---------------------------------------------------------------------------
 // Ingest API contract (milestone 2)
 // ---------------------------------------------------------------------------
@@ -231,6 +263,8 @@ export interface WidgetConfig {
   screenshots: boolean;
   /** Shown in the panel ("for …", "Send to …"): the display name, else the project name. */
   projectName: string;
+  /** P-07: ask follow-up questions when feedback is vague. */
+  followups: boolean;
 }
 
 /** Body of `POST /v1/widget-errors`: the widget's own errors, never host page data. */
@@ -371,9 +405,8 @@ export interface ReproStep {
 /** P-07: a follow-up question asked in the widget and the reporter's answer. */
 export interface Followup {
   question: string;
+  /** Missing when the person skipped it. */
   answer?: string;
-  askedAt: string;
-  answeredAt?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -430,6 +463,8 @@ export interface PromptSettings {
   dismissCooldownDays: number;
   /** URL patterns where proactive prompts never show. `*` matches anything. */
   urlBlocklist: string[];
+  /** P-07: ask follow-up questions when feedback is vague. Missing means on. */
+  followups?: boolean;
 }
 
 export const DEFAULT_PROMPT_SETTINGS: PromptSettings = {

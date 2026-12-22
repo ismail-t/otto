@@ -64,6 +64,10 @@ export const EN = {
   sentEmail: "We'll email you when it's fixed.",
   sentNoEmail: 'Keep the reference if you want to follow up.',
   done: 'Done',
+  followupTitle: 'A quick follow-up',
+  followupHint: 'Answer what you can, or skip. It helps the team act on it sooner.',
+  followupSkip: 'Skip and send',
+  followupBack: 'Edit your feedback',
 } as const;
 
 export type StringKey = keyof typeof EN;

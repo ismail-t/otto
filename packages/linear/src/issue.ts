@@ -20,6 +20,8 @@ export interface IssueReport {
   reportUrl: string;
   text: string;
   translatedText: string | null;
+  /** P-07: questions asked in the widget, with the answers. */
+  followups?: { question: string; answer?: string | undefined }[];
   type: FeedbackType | null;
   source: SubmissionSource;
   priority: number | null;
@@ -163,6 +165,9 @@ export function issueDescription(report: IssueReport): string {
 
   const said = [`### What they said\n${quote(report.text)}`];
   if (report.translatedText) said.push(`_Translated:_\n${quote(report.translatedText)}`);
+  for (const f of report.followups ?? []) {
+    said.push(`**${f.question}**\n${f.answer?.trim() ? quote(f.answer) : '_Skipped_'}`);
+  }
   said.push(`— ${who(report)}`);
   parts.push(said.join('\n\n'));
 

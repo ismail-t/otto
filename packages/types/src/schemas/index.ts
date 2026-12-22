@@ -13,6 +13,9 @@ import {
   type ElementInfo,
   type EnvInfo,
   FEEDBACK_TYPES,
+  FOLLOWUP_LIMITS,
+  type Followup,
+  type FollowupRequest,
   type IdentifyAccount,
   type IdentifyUser,
   MAX_SCREENSHOT_BYTES,
@@ -152,6 +155,11 @@ export const evidenceSchema = z.strictObject({
   context: contextSchema.optional(),
 });
 
+export const followupSchema = z.strictObject({
+  question: z.string().trim().min(1).max(FOLLOWUP_LIMITS.questionMaxLength),
+  answer: z.string().trim().max(FOLLOWUP_LIMITS.answerMaxLength).optional(),
+}) satisfies z.ZodType<Followup, unknown>;
+
 /**
  * What the widget sends to `POST /v1/submissions`. The project is identified
  * by its public key in the `x-otto-key` header, not in the body.
@@ -171,7 +179,22 @@ export const submissionPayloadSchema = z.strictObject({
   evidence: evidenceSchema,
   /** Object key from `POST /v1/uploads`, after the widget has uploaded the screenshot. */
   screenshotKey: z.string().min(1).max(300).optional(),
+  /** P-07: questions the AI asked before sending, with the answers. */
+  followups: z.array(followupSchema).max(FOLLOWUP_LIMITS.questions).default([]),
 });
+
+/** Body of `POST /v1/followups`. */
+export const followupRequestSchema = z.strictObject({
+  text: z.string().trim().min(1).max(CAPTURE_LIMITS.textMaxLength),
+  type: z.enum(FEEDBACK_TYPES).optional(),
+  evidence: z.strictObject({
+    env: envInfoSchema,
+    console: z.array(consoleEntrySchema).max(CAPTURE_LIMITS.consoleEntries).default([]),
+    network: z.array(networkEntrySchema).max(CAPTURE_LIMITS.networkEntries).default([]),
+    trail: z.array(trailActionSchema).max(CAPTURE_LIMITS.trailActions).default([]),
+    element: elementInfoSchema.optional(),
+  }),
+}) satisfies z.ZodType<FollowupRequest, unknown>;
 
 /** Body of `POST /v1/uploads`. */
 export const uploadRequestSchema = z.strictObject({

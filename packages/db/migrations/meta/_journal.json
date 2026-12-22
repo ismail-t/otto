@@ -43,6 +43,13 @@
       "when": 1797926920021,
       "tag": "0005_linear_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797930035331,
+      "tag": "0006_followup_task",
+      "breakpoints": true
     }
   ]
 }

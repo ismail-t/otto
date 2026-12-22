@@ -90,6 +90,7 @@ export default async function ProjectPage({
           launcherLabel: project.branding.launcher?.label ?? '',
           launcherPosition: project.branding.launcher?.position ?? 'bottom-right',
           launcherHidden: project.branding.launcher?.hidden === true,
+          followups: project.promptSettings.followups !== false,
         }}
       />
     </div>

@@ -8,6 +8,7 @@ import {
   type EmbeddingProvider,
 } from './provider';
 import type { ReportInput } from './report';
+import type { FollowupOutput } from './tasks/followup';
 import type { ScreenOutput } from './tasks/screen';
 import type { UnderstandOutput } from './tasks/understand';
 
@@ -60,6 +61,21 @@ function fakeUnderstand(request: CompleteRequest<unknown>): UnderstandOutput {
   };
 }
 
+/**
+ * Short feedback with no errors captured counts as vague, so local dev and
+ * tests can see the questions: "It's broken" asks, a full sentence does not.
+ */
+function fakeFollowup(request: CompleteRequest<unknown>): FollowupOutput {
+  const report = request.input as Pick<ReportInput, 'text' | 'console' | 'network'>;
+  const words = report.text.trim().split(/\s+/).filter(Boolean).length;
+  const errors = report.console.length + report.network.length;
+  if (words >= 8 || errors) return { actionability: 0.8, questions: [] };
+  return {
+    actionability: 0.3,
+    questions: ['What were you trying to do?', 'What did you expect to happen instead?'],
+  };
+}
+
 function fakeJudge(request: CompleteRequest<unknown>) {
   const { candidates } = request.input as { candidates: { key: string; similarity: number }[] };
   return {
@@ -75,6 +91,7 @@ const DEFAULTS: Partial<Record<AiTask, Responder>> = {
   screen: fakeScreen,
   understand: fakeUnderstand,
   judge: fakeJudge,
+  followup: fakeFollowup,
 };
 
 export function createFakeCompletion(

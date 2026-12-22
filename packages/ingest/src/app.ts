@@ -3,6 +3,8 @@ import { redactText } from '@otto/redact';
 import { redactSubmission } from '@otto/redact/evidence';
 import { type Storage, StorageNotConfiguredError } from '@otto/storage';
 import {
+  type FollowupRequest,
+  type FollowupResponse,
   PUBLIC_KEY_HEADER,
   type SubmissionReceipt,
   type UploadContentType,
@@ -10,6 +12,7 @@ import {
   type WidgetConfig,
 } from '@otto/types';
 import {
+  followupRequestSchema,
   submissionPayloadSchema,
   uploadRequestSchema,
   widgetErrorReportSchema,
@@ -46,7 +49,24 @@ export interface IngestDeps {
    * returned to the widget: the submission is already safe in the database.
    */
   onSubmissionCreated?: (event: SubmissionCreatedEvent) => Promise<void> | void;
+  /**
+   * P-07: questions to ask before a draft is sent. Gets the draft already
+   * redacted; must redact again before any model call. Without it, the
+   * widget never asks.
+   */
+  followup?: (args: FollowupArgs) => Promise<string[]>;
 }
+
+export interface FollowupArgs {
+  workspaceId: string;
+  projectId: string;
+  /** Redacted. */
+  draft: FollowupRequest;
+}
+
+/** P-07 is on unless the project turned it off. */
+export const followupsEnabled = (project: Pick<ProjectInfo, 'promptSettings'>) =>
+  project.promptSettings?.followups !== false;
 
 type Env = { Variables: { project: ProjectInfo; ipHash: string; startedAt: number } };
 
@@ -217,6 +237,7 @@ export function createIngestApp(deps: IngestDeps) {
       maskSelectors: project.privacyMasks.selectors ?? [],
       screenshots: project.privacyMasks.screenshots !== false,
       projectName: displayName?.trim() || project.name,
+      followups: Boolean(deps.followup) && followupsEnabled(project),
     };
     c.header('cache-control', 'public, max-age=60');
     c.header('vary', 'Origin');
@@ -309,6 +330,77 @@ export function createIngestApp(deps: IngestDeps) {
     },
   );
 
+  // P-07: before sending, ask whether the draft needs follow-up questions.
+  // Never fails the widget: any problem, or a slow model, means no questions.
+  app.post(
+    '/v1/followups',
+    limitBody(config.maxBodyBytes),
+    requireProject(),
+    rateLimit((c) => [
+      { key: `ip:followup:${c.get('ipHash')}`, limit: config.followupIpRateLimitPerMinute },
+      {
+        key: `project:followup:${c.get('project').id}`,
+        limit: config.followupProjectRateLimitPerMinute,
+      },
+    ]),
+    async (c) => {
+      const parsed = followupRequestSchema.safeParse(await readJson(c));
+      if (!parsed.success) {
+        throw new IngestError(
+          400,
+          'invalid_payload',
+          'Invalid follow-up request.',
+          zodFields(parsed.error),
+        );
+      }
+      const project = c.get('project');
+      const none: FollowupResponse = { questions: [] };
+      if (!deps.followup || !followupsEnabled(project)) return c.json(none);
+
+      const draft = parsed.data;
+      const { value } = redactSubmission({
+        text: draft.text,
+        url: draft.evidence.env.url,
+        evidence: { ...draft.evidence, annotations: [] },
+      });
+      const redacted: FollowupRequest = {
+        text: value.text,
+        ...(draft.type ? { type: draft.type } : {}),
+        evidence: {
+          env: value.evidence.env,
+          console: value.evidence.console,
+          network: value.evidence.network,
+          trail: value.evidence.trail,
+          ...(value.evidence.element ? { element: value.evidence.element } : {}),
+        },
+      };
+
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const questions = await Promise.race([
+          deps.followup({
+            workspaceId: project.workspaceId,
+            projectId: project.id,
+            draft: redacted,
+          }),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(
+              () => reject(new Error('followup_timeout')),
+              config.followupTimeoutMs,
+            );
+          }),
+        ]);
+        logger.info('followup_checked', { projectId: project.id, questions: questions.length });
+        return c.json({ questions } satisfies FollowupResponse);
+      } catch (err) {
+        logger.warn('followup_failed', { projectId: project.id, ...errorFields(err) });
+        return c.json(none);
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+  );
+
   app.post(
     '/v1/submissions',
     limitBody(config.maxBodyBytes),
@@ -347,6 +439,11 @@ export function createIngestApp(deps: IngestDeps) {
         ...payload,
         text: value.text,
         evidence: { ...payload.evidence, ...value.evidence },
+        // P-07 answers are the reporter's words too.
+        followups: payload.followups.map((f) => ({
+          question: f.question,
+          ...(f.answer ? { answer: redactText(f.answer) } : {}),
+        })),
       };
 
       const { receipt, created } = await createSubmission(
