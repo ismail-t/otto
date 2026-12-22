@@ -4,7 +4,6 @@ import { notFound } from 'next/navigation';
 import { getWorkspaceBySlug } from '@/server/inbox';
 import { getLinearStatus, linearTeams } from '@/server/linear';
 import { getProject, installSnippet } from '@/server/projects';
-import { listRules } from '@/server/prompts';
 import { getRuntime } from '@/server/runtime';
 import { requireUser } from '@/server/session';
 import { CopySnippet } from './copy-snippet';
@@ -27,8 +26,6 @@ export default async function ProjectPage({
   if (!project) notFound();
   const connection = await getLinearStatus(db, workspace.id);
   const teams = connection?.status === 'active' ? await linearTeams(deps, workspace.id) : undefined;
-  const activeRules = (await listRules(db, workspace.id, project.id)).filter((r) => r.active);
-  const promptsOn = project.promptSettings.enabled && activeRules.length > 0;
 
   return (
     <div className="mx-auto max-w-[900px] px-4 py-6 md:px-8 md:py-8">
@@ -80,28 +77,6 @@ export default async function ProjectPage({
         )}
       </section>
 
-      <section
-        className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel p-5"
-        aria-labelledby="prompts"
-      >
-        <div>
-          <h2 id="prompts" className="text-lg font-strong">
-            Proactive prompts
-          </h2>
-          <p className="mt-1 text-muted">
-            {promptsOn
-              ? `On, with ${activeRules.length === 1 ? '1 rule' : `${activeRules.length} rules`}. People who seem stuck get a small note asking what's wrong.`
-              : 'Off. Turn on to ask people who seem stuck what went wrong.'}
-          </p>
-        </div>
-        <Link
-          href={`/workspaces/${slug}/projects/${project.id}/prompts`}
-          className="rounded-md border border-line px-3 py-2 text-sm font-semibold hover:bg-tint"
-        >
-          {promptsOn ? 'Edit prompts' : 'Set up prompts'}
-        </Link>
-      </section>
-
       <ProjectForm
         slug={slug}
         id={project.id}
@@ -115,7 +90,6 @@ export default async function ProjectPage({
           launcherLabel: project.branding.launcher?.label ?? '',
           launcherPosition: project.branding.launcher?.position ?? 'bottom-right',
           launcherHidden: project.branding.launcher?.hidden === true,
-          followups: project.promptSettings.followups !== false,
         }}
       />
     </div>

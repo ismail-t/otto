@@ -1,4 +1,4 @@
-import { projects, submissions } from '@otto/db';
+import { submissions } from '@otto/db';
 import { seedIds } from '@otto/db/seed';
 import type { FollowupRequest, WidgetConfig } from '@otto/types';
 import { eq } from 'drizzle-orm';
@@ -44,36 +44,12 @@ describe('POST /v1/followups [P-07]', () => {
     expect(JSON.stringify(call?.draft)).not.toContain('abc123');
   });
 
-  it('tells the widget follow-ups are on, unless the project turned them off', async () => {
-    const r = recorder();
-    const s = await setup({ followup: r.followup });
-    const config = async () =>
-      (await (
-        await s.app.request(`/v1/config?key=${KEY}`, { headers: { origin: ORIGIN } })
-      ).json()) as WidgetConfig;
-    expect((await config()).followups).toBe(true);
-
-    const off = await setup({ followup: r.followup });
-    await off.db
-      .update(projects)
-      .set({
-        promptSettings: {
-          enabled: false,
-          maxPerSession: 1,
-          maxPerUserDays: 7,
-          dismissCooldownDays: 30,
-          urlBlocklist: [],
-          followups: false,
-        },
-      })
-      .where(eq(projects.id, seedIds.auxWebsite));
-    const res = await post(off.app, '/v1/followups', draft());
-    expect(await res.json()).toEqual({ questions: [] });
-    expect(r.calls).toHaveLength(0);
-    const cfg = (await (
-      await off.app.request(`/v1/config?key=${KEY}`, { headers: { origin: ORIGIN } })
+  it('tells the widget follow-ups are on', async () => {
+    const s = await setup(recorder());
+    const config = (await (
+      await s.app.request(`/v1/config?key=${KEY}`, { headers: { origin: ORIGIN } })
     ).json()) as WidgetConfig;
-    expect(cfg.followups).toBe(false);
+    expect(config.followups).toBe(true);
   });
 
   it('gives no questions when the check fails or is too slow', async () => {

@@ -1,11 +1,13 @@
 import { type Database, frictionSignals, inWorkspace, promptEvents, reporters } from '@otto/db';
 import { redactText } from '@otto/redact';
 import {
+  DEFAULT_PROMPT_RULE,
   matchesAny,
   type PromptDecision,
   type PromptOutcomeReport,
   type PromptRequest,
   type SignalBatch,
+  type WidgetPrompts,
 } from '@otto/types';
 import { and, desc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { ProjectInfo } from './projects';
@@ -17,6 +19,21 @@ import type { ProjectInfo } from './projects';
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * P-03, P-05, P-06: always on (decided 2026-12-22). The project's own active
+ * rules if it has any, else the built-in rule.
+ */
+export function widgetPrompts(project: ProjectInfo): WidgetPrompts {
+  const s = project.promptSettings;
+  return {
+    rules: project.promptRules.length ? project.promptRules : [DEFAULT_PROMPT_RULE],
+    maxPerSession: s.maxPerSession,
+    maxPerUserDays: s.maxPerUserDays,
+    dismissCooldownDays: s.dismissCooldownDays,
+    urlBlocklist: s.urlBlocklist,
+  };
+}
 
 const ID_SEGMENT =
   /^(\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{16,}|[A-Za-z0-9_-]{24,})$/i;
@@ -122,8 +139,8 @@ export async function decidePrompt(
   now: Date,
 ): Promise<PromptDecision> {
   const settings = project.promptSettings;
-  const rule = project.promptRules.find((r) => r.id === req.ruleId);
-  if (!settings.enabled || !rule?.kinds.includes(req.kind)) {
+  const rule = widgetPrompts(project).rules.find((r) => r.id === req.ruleId);
+  if (!rule?.kinds.includes(req.kind)) {
     return { show: false, reason: 'off' };
   }
   if (
@@ -176,7 +193,8 @@ export async function decidePrompt(
     .values({
       workspaceId: project.workspaceId,
       projectId: project.id,
-      ruleId: rule.id,
+      // The built-in rule has no row.
+      ruleId: rule.id === DEFAULT_PROMPT_RULE.id ? null : rule.id,
       reporterId,
       anonymousId: req.anonymousId,
       url: hotspotUrl(req.url) ?? 'unknown',

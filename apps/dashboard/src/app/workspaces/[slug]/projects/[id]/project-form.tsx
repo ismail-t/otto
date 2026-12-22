@@ -15,7 +15,6 @@ interface Values {
   launcherLabel: string;
   launcherPosition: string;
   launcherHidden: boolean;
-  followups: boolean;
 }
 
 export function ProjectForm({ slug, id, values }: { slug: string; id: string; values: Values }) {
@@ -91,25 +90,6 @@ export function ProjectForm({ slug, id, values }: { slug: string; id: string; va
             {...invalid('maskSelectors', err)}
           />
         </Field>
-      </Group>
-
-      <Group title="Follow-up questions">
-        <label className="flex items-start gap-2.5">
-          <input
-            type="checkbox"
-            name="followups"
-            defaultChecked={v.followups}
-            className="mt-1 size-4 accent-accent"
-          />
-          <span>
-            <span className="font-semibold">Ask when feedback is vague</span>
-            <span className="block text-sm text-muted">
-              Before sending, Otto&rsquo;s AI can ask up to two short questions, such as what the
-              person expected to happen. People can skip them. Uses a little of the
-              workspace&rsquo;s AI budget.
-            </span>
-          </span>
-        </label>
       </Group>
 
       <Group title="Look">

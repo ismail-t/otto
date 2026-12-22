@@ -10,7 +10,6 @@ import {
   type UploadContentType,
   type UploadTicket,
   type WidgetConfig,
-  type WidgetPrompts,
 } from '@otto/types';
 import {
   followupRequestSchema,
@@ -31,7 +30,7 @@ import { consoleLogger, errorFields, IngestError, type Logger } from './errors';
 import { clientIp, hashIp } from './ip';
 import { isOriginAllowed } from './origin';
 import { createProjectResolver, type ProjectInfo } from './projects';
-import { decidePrompt, recordOutcome, recordSignals } from './prompts';
+import { decidePrompt, recordOutcome, recordSignals, widgetPrompts } from './prompts';
 import type { RateLimiter, RateLimitRule } from './rate-limit';
 import { createSubmission } from './submissions';
 
@@ -70,21 +69,6 @@ export interface FollowupArgs {
 }
 
 /** P-03, P-05, P-06: what the widget needs for prompts, or nothing when they are off. */
-export function prompts(project: ProjectInfo): WidgetPrompts | undefined {
-  const s = project.promptSettings;
-  if (!s.enabled || !project.promptRules.length) return undefined;
-  return {
-    rules: project.promptRules,
-    maxPerSession: s.maxPerSession,
-    maxPerUserDays: s.maxPerUserDays,
-    dismissCooldownDays: s.dismissCooldownDays,
-    urlBlocklist: s.urlBlocklist,
-  };
-}
-
-/** P-07 is on unless the project turned it off. */
-export const followupsEnabled = (project: Pick<ProjectInfo, 'promptSettings'>) =>
-  project.promptSettings?.followups !== false;
 
 type Env = { Variables: { project: ProjectInfo; ipHash: string; startedAt: number } };
 
@@ -252,14 +236,14 @@ export function createIngestApp(deps: IngestDeps) {
   app.get('/v1/config', requireProject({ queryKey: true }), (c) => {
     const project = c.get('project');
     const { displayName, brandColor, theme, launcher, strings } = project.branding;
-    const promptConfig = prompts(project);
     const config: WidgetConfig = {
       branding: { brandColor, theme, launcher, strings },
       maskSelectors: project.privacyMasks.selectors ?? [],
       screenshots: project.privacyMasks.screenshots !== false,
       projectName: displayName?.trim() || project.name,
-      followups: Boolean(deps.followup) && followupsEnabled(project),
-      ...(promptConfig ? { prompts: promptConfig } : {}),
+      // P-07: always on wherever the follow-up service is wired in.
+      followups: Boolean(deps.followup),
+      prompts: widgetPrompts(project),
     };
     c.header('cache-control', 'public, max-age=60');
     c.header('vary', 'Origin');
@@ -377,7 +361,7 @@ export function createIngestApp(deps: IngestDeps) {
       }
       const project = c.get('project');
       const none: FollowupResponse = { questions: [] };
-      if (!deps.followup || !followupsEnabled(project)) return c.json(none);
+      if (!deps.followup) return c.json(none);
 
       const draft = parsed.data;
       const { value } = redactSubmission({
