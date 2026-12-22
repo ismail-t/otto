@@ -160,7 +160,7 @@ export async function openConnection(
 }
 
 /** Linear rejected the token: the connection must be redone in Settings. */
-async function lostAccess(deps: WorkerDeps, workspaceId: string) {
+export async function lostAccess(deps: WorkerDeps, workspaceId: string) {
   await markConnection(deps.db, workspaceId, { status: 'error', lastError: 'auth_failed' });
   deps.logger.warn('linear_auth_failed', { workspaceId });
 }
@@ -476,7 +476,8 @@ async function uploadScreenshot(
 }
 
 /** Runs a create; a retry of one that already worked is not an error. */
-async function once<T>(fn: () => Promise<T>): Promise<T | undefined> {
+/** Runs a Linear create; "already exists" (a retried create) is not an error. */
+export async function once<T>(fn: () => Promise<T>): Promise<T | undefined> {
   try {
     return await fn();
   } catch (err) {

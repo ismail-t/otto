@@ -2,6 +2,7 @@ import { type Database, submissionEvents, submissions } from '@otto/db';
 import { and, asc, eq, lt } from 'drizzle-orm';
 import { Inngest } from 'inngest';
 import type { Step, WorkerDeps } from './deps';
+import { reportFriction } from './friction';
 import {
   activeConnections,
   findUnsent,
@@ -20,6 +21,8 @@ export const EVENTS = {
   ready: 'otto/submission.ready',
   linearSync: 'otto/linear.sync',
   linearIssues: 'otto/linear.issues',
+  /** P-01 → Linear: check one workspace's friction hotspots. */
+  friction: 'otto/friction.report',
 } as const;
 
 /** Event data is IDs only: Inngest keeps events outside the EU. */
@@ -35,6 +38,8 @@ const SWEEP_BATCH = 200;
 /** A triaged report with no Linear link after this long gets sent again. */
 const UNSENT_AGE_MS = 10 * 60_000;
 export const DEFAULT_LINEAR_SYNC_CRON = '*/5 * * * *';
+/** Friction goes to Linear once a day, early morning in Europe. */
+export const FRICTION_CRON = 'TZ=UTC 0 6 * * *';
 
 export function createInngestClient() {
   return new Inngest({ id: 'otto' });
@@ -328,5 +333,57 @@ export function createFunctions(
     },
   );
 
-  return [understandFn, dedupeFn, sweepFn, sendFn, syncScheduleFn, syncFn, issuesFn, reconcileFn];
+  const frictionScheduleFn = inngest.createFunction(
+    {
+      id: 'friction-schedule',
+      name: 'Send friction hotspots to Linear',
+      triggers: [{ cron: FRICTION_CRON }],
+    },
+    async ({ step }) => {
+      const connections = await step.run('find', () => activeConnections(deps.db));
+      if (connections.length) {
+        const day = new Date().toISOString().slice(0, 10);
+        await step.sendEvent(
+          'report',
+          connections.map((c) => ({
+            id: `friction-${c.workspaceId}-${day}`,
+            name: EVENTS.friction,
+            data: { workspaceId: c.workspaceId },
+          })),
+        );
+      }
+      return { workspaces: connections.length };
+    },
+  );
+
+  const frictionFn = inngest.createFunction(
+    {
+      id: 'friction-report',
+      name: "Turn one workspace's friction into Linear issues",
+      triggers: [{ event: EVENTS.friction }],
+      retries: 3,
+      // Part of the Linear queue: one run per workspace, well under Linear's limits.
+      concurrency: [{ key: 'event.data.workspaceId', limit: 1 }],
+      throttle: { key: 'event.data.workspaceId', limit: 60, period: '1m' },
+    },
+    async ({ event, step }) => {
+      const { workspaceId } = event.data as { workspaceId: string };
+      const result = await step.run('report', () => reportFriction(deps, workspaceId));
+      deps.logger.info('friction_report', { workspaceId, ...result });
+      return result;
+    },
+  );
+
+  return [
+    understandFn,
+    dedupeFn,
+    sweepFn,
+    sendFn,
+    syncScheduleFn,
+    syncFn,
+    issuesFn,
+    reconcileFn,
+    frictionScheduleFn,
+    frictionFn,
+  ];
 }

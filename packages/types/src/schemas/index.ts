@@ -25,6 +25,7 @@ import {
   type PromptOutcomeReport,
   type PromptRequest,
   type ReproStep,
+  SIGNAL_ERROR_MAX,
   type SignalBatch,
   SUBMISSION_SOURCES,
   type TrailAction,
@@ -231,6 +232,7 @@ export const signalBatchSchema = z.strictObject({
         kind: z.enum(FRICTION_KINDS),
         url: signalUrl,
         selector: z.string().max(500).optional(),
+        error: z.string().max(SIGNAL_ERROR_MAX).optional(),
       }),
     )
     .min(1)

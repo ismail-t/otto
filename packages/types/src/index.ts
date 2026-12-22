@@ -143,6 +143,20 @@ export const CORE_FRICTION_KINDS = [
 ] as const satisfies readonly FrictionKind[];
 export type CoreFrictionKind = (typeof CORE_FRICTION_KINDS)[number];
 
+/**
+ * P-01 → Linear: a page and element (or error message) where people get stuck
+ * this often in a week becomes a Linear issue, checked once a day.
+ */
+export const FRICTION_ISSUES = {
+  threshold: 10,
+  windowDays: 7,
+  /** At most one "still happening" comment per issue in this many days. */
+  commentEveryDays: 7,
+} as const;
+
+/** Error messages kept with repeated-error signals, after redaction. */
+export const SIGNAL_ERROR_MAX = 200;
+
 export const PROMPT_LIMITS = {
   questionMaxLength: 120,
   /** Signals the widget sends in one batch. */
@@ -352,7 +366,8 @@ export interface WidgetPrompts extends Omit<PromptSettings, 'enabled' | 'followu
 
 /** Body of `POST /v1/signals`: friction seen on a page (P-01), for hotspots. */
 export interface SignalBatch {
-  signals: { kind: FrictionKind; url: string; selector?: string }[];
+  /** `error`: the message, for repeated errors only (P-01 → Linear groups by it). */
+  signals: { kind: FrictionKind; url: string; selector?: string; error?: string }[];
 }
 
 /** Body of `POST /v1/prompts`: may the widget show this prompt now? (P-06) */
