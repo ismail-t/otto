@@ -9,6 +9,7 @@ import {
   type FeedbackType,
   type NetworkEntry,
   type ReproStep,
+  type ScreenReason,
   type Severity,
   type SubmissionSource,
   type SubmissionStatus,
@@ -294,6 +295,8 @@ interface SeedSubmission {
   path: string;
   hours: number;
   priority?: number;
+  /** Set with status `ignored`. */
+  screenReason?: ScreenReason;
   console?: ConsoleEntry[];
   network?: NetworkEntry[];
   trail?: TrailAction[];
@@ -498,6 +501,7 @@ export const seedSubmissions: SeedSubmission[] = [
     type: null,
     text: 'buy cheap followers at example dot com',
     status: 'ignored',
+    screenReason: 'spam',
     source: 'manual',
     path: '/',
     hours: 12,
@@ -518,10 +522,26 @@ export const seedSubmissions: SeedSubmission[] = [
     type: 'bug',
     typeSource: 'ai',
     text: 'Contact form says sent but I never got a reply email',
-    status: 'new',
+    status: 'triaged',
     source: 'manual',
     path: '/contact',
     hours: 46,
+    priority: 3,
+    ai: {
+      title: 'Contact form confirms sending but no reply email arrives',
+      summary:
+        'The contact form shows a success message, but the confirmation email never arrives.',
+      severity: 'medium',
+      area: 'Contact form',
+      actionability: 0.5,
+      reproSteps: [
+        {
+          text: 'Send the contact form',
+          source: { kind: 'report', quote: 'Contact form says sent' },
+        },
+      ],
+      missingInfo: ['which email address was used'],
+    },
   },
 ];
 

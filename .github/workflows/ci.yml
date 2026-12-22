@@ -34,6 +34,10 @@ jobs:
       - name: Test
         run: pnpm test
 
+      # The eval set and harness stay valid; the real-model eval is ai-eval.yml.
+      - name: AI eval harness (fake models)
+        run: pnpm eval -- --fake
+
       - name: Migrations match the schema
         run: |
           pnpm --filter @otto/db exec drizzle-kit generate --name ci-check

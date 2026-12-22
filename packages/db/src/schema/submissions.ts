@@ -3,12 +3,15 @@ import {
   type Annotation,
   type AttachmentRef,
   type ConsoleEntry,
+  DUPLICATE_DECISIONS,
+  DUPLICATE_VERDICTS,
   type ElementInfo,
   type EnvInfo,
   FEEDBACK_TYPES,
   type Followup,
   type NetworkEntry,
   type ReproStep,
+  SCREEN_REASONS,
   SENTIMENTS,
   SEVERITIES,
   SUBMISSION_SOURCES,
@@ -75,6 +78,14 @@ export const submissions = pgTable(
     followups: jsonb('followups').$type<Followup[]>().notNull().default([]),
     /** Linear priority, 0 (none) to 4 (low). */
     priority: integer('priority'),
+    /** Why screening ignored this report (A-06). Set with status `ignored`. */
+    screenReason: text('screen_reason', { enum: SCREEN_REASONS }),
+    /**
+     * The AI could not process this report (invalid output twice, or the
+     * workspace is over its token budget). It still goes to Linear, labelled
+     * "needs triage", with the reporter's own words.
+     */
+    needsTriage: boolean('needs_triage').notNull().default(false),
     processedAt: tstz('processed_at'),
     ...timestamps(),
   },
@@ -93,6 +104,7 @@ export const submissions = pgTable(
     oneOf('submissions_type_source_check', t.typeSource, TYPE_SOURCES),
     oneOf('submissions_status_check', t.status, SUBMISSION_STATUSES),
     oneOf('submissions_source_check', t.source, SUBMISSION_SOURCES),
+    oneOf('submissions_screen_reason_check', t.screenReason, SCREEN_REASONS),
     check('submissions_priority_check', sql`${t.priority} between 0 and 4`),
     index('submissions_inbox_idx').on(t.workspaceId, t.status, t.createdAt.desc()),
     index('submissions_project_created_idx').on(t.projectId, t.createdAt.desc()),
@@ -164,6 +176,20 @@ export const aiResults = pgTable(
     /** Embedding of title plus summary, for duplicate detection (A-04). */
     embedding: vector('embedding', { dimensions: EMBEDDING_DIMENSIONS }),
     embeddingModel: text('embedding_model'),
+    /** Hash of the embedded text and model, so an unchanged text is not embedded twice. */
+    embeddingHash: text('embedding_hash'),
+    /*
+     * Duplicate detection (A-04). The closest match is either another report
+     * or a synced Linear issue (Linear's own issue ID). The report pointer has
+     * no foreign key on purpose: deleting a reporter's data (GDPR, POPIA) must
+     * not be blocked by, or cascade into, someone else's report. Readers treat
+     * a missing target as no match.
+     */
+    duplicateOfSubmissionId: uuid('duplicate_of_submission_id'),
+    duplicateOfLinearIssueId: text('duplicate_of_linear_issue_id'),
+    similarity: real('similarity'),
+    duplicateVerdict: text('duplicate_verdict', { enum: DUPLICATE_VERDICTS }),
+    duplicateDecision: text('duplicate_decision', { enum: DUPLICATE_DECISIONS }),
     ...timestamps(),
   },
   (t) => [
@@ -177,6 +203,9 @@ export const aiResults = pgTable(
     oneOf('ai_results_severity_check', t.severity, SEVERITIES),
     oneOf('ai_results_sentiment_check', t.sentiment, SENTIMENTS),
     check('ai_results_actionability_check', sql`${t.actionability} between 0 and 1`),
+    oneOf('ai_results_duplicate_verdict_check', t.duplicateVerdict, DUPLICATE_VERDICTS),
+    oneOf('ai_results_duplicate_decision_check', t.duplicateDecision, DUPLICATE_DECISIONS),
+    index('ai_results_duplicate_of_idx').on(t.workspaceId, t.duplicateOfSubmissionId),
     uniqueIndex('ai_results_one_current_idx').on(t.submissionId).where(sql`${t.isCurrent}`),
     index('ai_results_embedding_idx').using('hnsw', t.embedding.op('vector_cosine_ops')),
   ],

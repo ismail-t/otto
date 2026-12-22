@@ -1,0 +1,30 @@
+{
+  "name": "@otto/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "pnpm dlx inngest-cli@1.58.0 dev --no-discovery -u http://localhost:3000/api/inngest",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@otto/ai": "workspace:*",
+    "@otto/db": "workspace:*",
+    "@otto/redact": "workspace:*",
+    "@otto/storage": "workspace:*",
+    "@otto/types": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "inngest": "^4.28.1"
+  },
+  "devDependencies": {
+    "@otto/config": "workspace:*",
+    "@otto/ingest": "workspace:*",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
