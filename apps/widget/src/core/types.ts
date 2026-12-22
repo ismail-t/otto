@@ -31,7 +31,6 @@ export interface InitOptions {
   user?: IdentifyUser;
   account?: IdentifyAccount;
   launcher?: LauncherOptions;
-  theme?: 'light' | 'dark' | 'auto';
 }
 
 export interface OpenOptions {

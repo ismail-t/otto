@@ -57,6 +57,13 @@
       "when": 1797931082213,
       "tag": "0007_friction_days",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797948537995,
+      "tag": "0008_friction_issues",
+      "breakpoints": true
     }
   ]
 }

@@ -39,10 +39,6 @@
   --color-accent: var(--o-accent);
   --color-on-accent: var(--o-on-accent);
   --color-accent-text: var(--o-accent-text);
-  --color-ink: #0d1a16;
-  --color-ink-line: #2b3d36;
-  --color-on-ink: #edf3f0;
-  --color-on-ink-muted: #a3b6ae;
 }
 
 @layer base {
@@ -105,12 +101,10 @@
       0 16px 40px rgba(10, 22, 18, 0.16),
       0 2px 6px rgba(10, 22, 18, 0.08);
   }
-  .otto[data-theme="dark"] .o-panel {
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
-    border: 1px solid var(--o-line);
-  }
   .o-pickbar {
-    box-shadow: 0 10px 28px rgba(8, 18, 15, 0.28);
+    box-shadow:
+      0 10px 28px rgba(10, 22, 18, 0.16),
+      0 2px 6px rgba(10, 22, 18, 0.08);
   }
   .o-sr {
     position: absolute;

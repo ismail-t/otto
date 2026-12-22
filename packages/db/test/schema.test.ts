@@ -30,6 +30,7 @@ describe('schema rules', () => {
       'auth_sessions',
       'auth_verifications',
       'evidence',
+      'friction_issues',
       'friction_signals',
       'host_accounts',
       'linear_connections',

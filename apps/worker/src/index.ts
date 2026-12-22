@@ -1,10 +1,12 @@
 /**
  * The AI pipeline (milestone 4): redact → screen → understand → deduplicate →
- * prioritise, then send to Linear (milestone 6), as durable Inngest functions. The dashboard serves them at
+ * prioritise, then send to Linear (milestone 6), plus friction hotspots to Linear
+ * once a day (P-01), as durable Inngest functions. The dashboard serves them at
  * /api/inngest; ingest starts them with `sendSubmissionCreated`.
  */
 export { consoleLogger, inlineStep, type Logger, type Step, type WorkerDeps } from './deps';
 export { draftFollowups, draftReport } from './followup';
+export { type FrictionResult, reportFriction } from './friction';
 export {
   createFunctions,
   createInngestClient,

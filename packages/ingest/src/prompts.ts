@@ -6,6 +6,7 @@ import {
   type PromptDecision,
   type PromptOutcomeReport,
   type PromptRequest,
+  SIGNAL_ERROR_MAX,
   type SignalBatch,
   type WidgetPrompts,
 } from '@otto/types';
@@ -57,21 +58,39 @@ export function hotspotUrl(raw: string): string | null {
 }
 
 /** P-01: adds one to each signal's count for today. Signals on blocked pages are kept: they are not prompts. */
+/**
+ * A repeated error's message, made safe to store and to group by: redacted,
+ * with long numbers and hex IDs replaced, so the same error from different
+ * records counts as one.
+ */
+export function signalError(raw: string | undefined): string {
+  if (!raw) return '';
+  return redactText(raw)
+    .replace(/\b[0-9a-f]{8,}\b|\d{4,}/gi, '#')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, SIGNAL_ERROR_MAX);
+}
+
 export async function recordSignals(
   db: Database,
   project: Pick<ProjectInfo, 'id' | 'workspaceId'>,
   batch: SignalBatch,
   now: Date,
 ): Promise<number> {
-  const counts = new Map<string, { kind: string; url: string; selector: string; n: number }>();
+  const counts = new Map<
+    string,
+    { kind: string; url: string; selector: string; error: string; n: number }
+  >();
   for (const s of batch.signals) {
     const url = hotspotUrl(s.url);
     if (!url) continue;
     const selector = redactText(s.selector ?? '').slice(0, 300);
-    const key = `${s.kind}\n${url}\n${selector}`;
+    const error = s.kind === 'repeated_error' ? signalError(s.error) : '';
+    const key = `${s.kind}\n${url}\n${selector}\n${error}`;
     const hit = counts.get(key);
     if (hit) hit.n += 1;
-    else counts.set(key, { kind: s.kind, url, selector, n: 1 });
+    else counts.set(key, { kind: s.kind, url, selector, error, n: 1 });
   }
   if (!counts.size) return 0;
   const day = now.toISOString().slice(0, 10);
@@ -84,6 +103,7 @@ export async function recordSignals(
         kind: c.kind as SignalBatch['signals'][number]['kind'],
         url: c.url,
         selector: c.selector,
+        error: c.error,
         day,
         count: c.n,
         firstSeenAt: now,
@@ -96,6 +116,7 @@ export async function recordSignals(
         frictionSignals.kind,
         frictionSignals.url,
         frictionSignals.selector,
+        frictionSignals.error,
         frictionSignals.day,
       ],
       set: {

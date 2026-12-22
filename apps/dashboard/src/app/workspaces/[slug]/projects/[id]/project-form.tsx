@@ -64,7 +64,7 @@ export function ProjectForm({ slug, id, values }: { slug: string; id: string; va
             type="checkbox"
             name="screenshots"
             defaultChecked={v.screenshots}
-            className="mt-1 size-4 accent-accent"
+            className="mt-1 size-4 shrink-0 accent-accent"
           />
           <span>
             <span className="font-semibold">Take screenshots</span>
@@ -147,7 +147,7 @@ export function ProjectForm({ slug, id, values }: { slug: string; id: string; va
             type="checkbox"
             name="launcherHidden"
             defaultChecked={v.launcherHidden}
-            className="mt-1 size-4 accent-accent"
+            className="mt-1 size-4 shrink-0 accent-accent"
           />
           <span>
             <span className="font-semibold">Hide the button</span>

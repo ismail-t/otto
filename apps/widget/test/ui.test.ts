@@ -5,7 +5,7 @@ import { parseUserAgent } from '../src/ui/env';
 import { shadowSafe } from '../src/ui/index';
 import { MASK_FILL, maskClone } from '../src/ui/screenshot';
 import { createStrings, joinList } from '../src/ui/strings';
-import { accentTokens, contrast, INK, PALETTE } from '../src/ui/theme';
+import { accentTokens, contrast, PALETTE } from '../src/ui/theme';
 
 const MASK = '[data-private],.billing-details';
 
@@ -130,9 +130,9 @@ describe('environment (C-04)', () => {
 });
 
 describe('palette and brand colour (W-07: WCAG 2.2 AA)', () => {
-  for (const mode of ['light', 'dark'] as const) {
-    const p = PALETTE[mode];
-    it(`${mode}: text is at least 4.5:1 and field borders at least 3:1`, () => {
+  {
+    const p = PALETTE;
+    it('text is at least 4.5:1 and field borders at least 3:1', () => {
       for (const bg of [p.panel, p.tint]) {
         expect(contrast(p.fg, bg)).toBeGreaterThanOrEqual(4.5);
         expect(contrast(p.muted, bg)).toBeGreaterThanOrEqual(4.5);
@@ -143,27 +143,25 @@ describe('palette and brand colour (W-07: WCAG 2.2 AA)', () => {
     });
   }
 
-  it('header text on ink is readable', () => {
-    expect(contrast('#EDF3F0', INK)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast('#A3B6AE', INK)).toBeGreaterThanOrEqual(4.5);
+  it('launcher text is readable on its white pill', () => {
+    expect(contrast(PALETTE.fg, '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(PALETTE.fg, '#F2F5F3')).toBeGreaterThanOrEqual(4.5); // hover
   });
 
   it.each(['#17785A', '#2B59C3', '#C2410C', '#7C3AED', '#FACC15', '#FFFFFF', '#000000', '#0EA5E9'])(
-    'fits brand colour %s safely in both modes',
+    'fits brand colour %s safely',
     (brand) => {
-      for (const mode of ['light', 'dark'] as const) {
-        const t = accentTokens(brand, mode);
-        const panel = PALETTE[mode].panel;
-        expect(contrast(t.onAccent, t.accent)).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(t.accentText, panel)).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(t.ring, panel)).toBeGreaterThanOrEqual(3);
-      }
+      const t = accentTokens(brand);
+      const panel = PALETTE.panel;
+      expect(contrast(t.onAccent, t.accent)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t.accentText, panel)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t.ring, panel)).toBeGreaterThanOrEqual(3);
     },
   );
 
   it('falls back to Otto green for invalid colours', () => {
-    expect(accentTokens('red; background: url(x)', 'light').accent).toBe('#17785A');
-    expect(accentTokens('#abc', 'light').accent).toBe('#AABBCC');
+    expect(accentTokens('red; background: url(x)').accent).toBe('#17785A');
+    expect(accentTokens('#abc').accent).toBe('#AABBCC');
   });
 });
 

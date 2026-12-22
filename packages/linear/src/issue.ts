@@ -67,6 +67,8 @@ export const LABEL_COLORS: Record<string, string> = {
   proactive: '#F2994A',
   'possible-duplicate': '#BEC2C8',
   'needs-triage': '#F2C94C',
+  /** P-01 → Linear: found from how people use the site, not from feedback. */
+  friction: '#E0763C',
 };
 
 export function issueLabels(report: IssueReport): string[] {

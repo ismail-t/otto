@@ -66,7 +66,10 @@ test('point at it by keyboard: Tab to the element, Enter to choose (C-03, W-07)'
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`no accessibility violations, ${colorScheme} mode (WCAG 2.2 AA)`, async ({ page }) => {
+  // Otto is light only; a computer set to dark mode must not change that.
+  test(`no accessibility violations, computer in ${colorScheme} mode (WCAG 2.2 AA)`, async ({
+    page,
+  }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await page.goto('/');
     await ready(page);

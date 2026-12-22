@@ -48,7 +48,7 @@ export async function updateProject(
       name: settings.name,
       allowedDomains: settings.allowedDomains,
       privacyMasks: settings.privacyMasks,
-      // Keep branding fields this form doesn't edit (strings, logo, theme).
+      // Keep branding fields this form doesn't edit (strings, logo).
       branding: {
         ...current.branding,
         ...settings.branding,

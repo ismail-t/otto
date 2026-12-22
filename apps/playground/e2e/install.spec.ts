@@ -39,7 +39,8 @@ test('host CSS cannot reach the widget, and the widget leaves the page alone (W-
       border: s.borderTopWidth,
     };
   });
-  expect(style).toMatchObject({ font: '14px', height: '40px', spacing: 'normal', border: '0px' });
+  // The host sets a 3px pink border on every element; the launcher keeps its own 1px one.
+  expect(style).toMatchObject({ font: '14px', height: '40px', spacing: 'normal', border: '1px' });
   expect(style.family).toContain('Trebuchet MS'); // Inherits the host's font on purpose.
 
   // The page has `[role="dialog"] { display: none !important }`; ours still shows.

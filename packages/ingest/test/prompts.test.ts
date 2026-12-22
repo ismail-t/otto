@@ -122,6 +122,37 @@ describe('POST /v1/signals [P-01]', () => {
     expect((await send({ signals: [] })).status).toBe(400);
   });
 
+  it('groups repeated errors by their message, cleaned of personal data and IDs', async () => {
+    const s = await setup();
+    const err = (error: string) => ({ kind: 'repeated_error', url: `${ORIGIN}/billing`, error });
+    const res = await s.app.request(`/v1/signals?key=${KEY}`, {
+      method: 'POST',
+      headers: { origin: ORIGIN, 'content-type': 'text/plain' },
+      body: JSON.stringify({
+        signals: [
+          err('Invoice 48213 failed for jo@example.com'),
+          err('Invoice 99120 failed for sam@example.com'),
+          { kind: 'rage_click', url: `${ORIGIN}/billing`, selector: 'button', error: 'ignored' },
+        ],
+      }),
+    });
+    expect(res.status).toBe(204);
+    const rows = await s.db
+      .select({
+        kind: frictionSignals.kind,
+        error: frictionSignals.error,
+        count: frictionSignals.count,
+      })
+      .from(frictionSignals)
+      .where(eq(frictionSignals.url, 'localhost:5173/billing'));
+    expect(rows).toHaveLength(2);
+    const repeated = rows.find((r) => r.kind === 'repeated_error');
+    expect(repeated?.count).toBe(2);
+    expect(repeated?.error).toContain('Invoice # failed for');
+    expect(repeated?.error).not.toContain('example.com');
+    expect(rows.find((r) => r.kind === 'rage_click')?.error).toBe(''); // Only for errors.
+  });
+
   it('keeps personal data out of hotspot URLs', () => {
     expect(hotspotUrl('https://app.test/users/jo@example.com/edit')).not.toContain('jo@example');
     expect(hotspotUrl('javascript:alert(1)')).toBeNull();

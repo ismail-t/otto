@@ -44,7 +44,7 @@ export function InboxFilters({ projects, values }: Props) {
         }}
       >
         {params.get('view') && <input type="hidden" name="view" value={params.get('view') ?? ''} />}
-        <div className="relative min-w-[220px] flex-1">
+        <div className="relative w-full sm:w-auto sm:min-w-[220px] sm:flex-1">
           <Search
             className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted"
             aria-hidden="true"

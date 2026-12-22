@@ -235,9 +235,9 @@ export function createIngestApp(deps: IngestDeps) {
   // settings change reaches pages within about a minute.
   app.get('/v1/config', requireProject({ queryKey: true }), (c) => {
     const project = c.get('project');
-    const { displayName, brandColor, theme, launcher, strings } = project.branding;
+    const { displayName, brandColor, launcher, strings } = project.branding;
     const config: WidgetConfig = {
-      branding: { brandColor, theme, launcher, strings },
+      branding: { brandColor, launcher, strings },
       maskSelectors: project.privacyMasks.selectors ?? [],
       screenshots: project.privacyMasks.screenshots !== false,
       projectName: displayName?.trim() || project.name,
@@ -407,7 +407,7 @@ export function createIngestApp(deps: IngestDeps) {
     },
   );
 
-  // P-01: friction seen on a page, for the hotspots view. Sent as a simple
+  // P-01: friction seen on a page; the worker turns busy ones into Linear issues. Sent as a simple
   // request (key in the query, text body) so it works from `sendBeacon`.
   app.post(
     '/v1/signals',
