@@ -70,12 +70,18 @@ jobs:
       - name: Install Chromium
         run: pnpm --filter @otto/playground exec playwright install --with-deps chromium
 
-      - name: Playwright
+      - name: Playwright (widget on the playground)
         run: pnpm --filter @otto/playground e2e
+
+      # The dashboard against an in-memory Postgres, fake AI and local files.
+      - name: Playwright (dashboard)
+        run: pnpm --filter @otto/dashboard e2e
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-traces
-          path: apps/playground/test-results/
+          path: |
+            apps/playground/test-results/
+            apps/dashboard/test-results/
           retention-days: 7

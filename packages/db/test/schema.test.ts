@@ -7,14 +7,28 @@ import { createTestDb, type TestDb } from './helpers';
 const tables = Object.values(schema as Record<string, unknown>).filter((v): v is PgTable =>
   is(v, PgTable),
 );
-/** Tables that are not scoped to one workspace. */
-const UNSCOPED = new Set(['workspaces', 'users', 'rate_limits']);
+/**
+ * Tables that are not scoped to one workspace (approved exceptions): the
+ * tenants themselves, dashboard people and their sign-in records, and rate
+ * limit counters.
+ */
+const UNSCOPED = new Set([
+  'workspaces',
+  'users',
+  'auth_sessions',
+  'auth_accounts',
+  'auth_verifications',
+  'rate_limits',
+]);
 
 describe('schema rules', () => {
   it('defines the expected tables', () => {
     expect(tables.map(getTableName).sort()).toEqual([
       'ai_calls',
       'ai_results',
+      'auth_accounts',
+      'auth_sessions',
+      'auth_verifications',
       'evidence',
       'friction_signals',
       'host_accounts',
@@ -35,7 +49,7 @@ describe('schema rules', () => {
     ]);
   });
 
-  it('gives every table except workspaces, users and rate_limits a non-null workspace_id', () => {
+  it('gives every table except the approved exceptions a non-null workspace_id', () => {
     for (const table of tables) {
       const name = getTableName(table);
       if (UNSCOPED.has(name)) continue;

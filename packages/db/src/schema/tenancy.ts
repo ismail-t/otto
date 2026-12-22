@@ -35,9 +35,9 @@ export const workspaceRef = () =>
     .references(() => workspaces.id, { onDelete: 'cascade' });
 
 /**
- * Dashboard users (AUX team). The one table without workspace_id: a person can
- * belong to several workspaces through `members`. Shaped to match Better Auth's
- * user model, which arrives in milestone 5.
+ * Dashboard users (AUX team). No workspace_id: a person is not a tenant. For
+ * now every signed-in AUX user sees every workspace; `members` is kept for
+ * roles later (D-06). This is Better Auth's `user` model (see `./auth`).
  */
 export const users = pgTable('users', {
   id: primaryId(),

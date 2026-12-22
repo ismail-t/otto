@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { createAiFromConfig, createDbLedger, readAiConfig } from '@otto/ai';
 import { createDb, type Database, databaseUrl, loadEnv, requireUrl } from '@otto/db';
 import {
@@ -6,6 +7,7 @@ import {
   readR2Config,
   type Storage,
 } from '@otto/storage';
+import { createLocalStorage, defaultLocalStorageDir, type LocalStorage } from '@otto/storage/local';
 import {
   consoleLogger,
   createFunctions,
@@ -13,14 +15,21 @@ import {
   type OttoInngest,
   type WorkerDeps,
 } from '@otto/worker';
+import { type Auth, createAuth, devSignInLinks } from './auth';
+import { type DashboardConfig, readDashboardConfig } from './config';
 
 /**
- * Process-wide singletons shared by the ingest API and the worker endpoint.
- * Kept on globalThis so dev hot reloads do not open a new database pool.
+ * Process-wide singletons shared by the ingest API, the worker endpoint and
+ * the dashboard. Kept on globalThis so dev hot reloads do not open a new
+ * database pool.
  */
 interface Runtime {
+  config: DashboardConfig;
   db: Database;
   storage: Storage;
+  /** Set when files are stored on disk (development without R2). */
+  localStorage: LocalStorage | undefined;
+  auth: Auth;
   inngest: OttoInngest;
   functions: ReturnType<typeof createFunctions>;
 }
@@ -31,10 +40,9 @@ export function getRuntime(): Runtime {
   if (cache.__ottoRuntime) return cache.__ottoRuntime;
 
   loadEnv();
+  const config = readDashboardConfig(process.env);
   const { db } = createDb(requireUrl(databaseUrl()));
-  const r2 = readR2Config(process.env);
-  if (!r2) consoleLogger.warn('storage_not_configured', { hint: 'Set R2_* in .env.local' });
-  const storage = r2 ? createR2Storage(r2) : createUnconfiguredStorage();
+  const { storage, localStorage } = pickStorage(config);
 
   const deps: WorkerDeps = {
     db,
@@ -43,6 +51,39 @@ export function getRuntime(): Runtime {
     logger: consoleLogger,
   };
   const inngest = createInngestClient();
-  cache.__ottoRuntime = { db, storage, inngest, functions: createFunctions(inngest, deps) };
+  cache.__ottoRuntime = {
+    config,
+    db,
+    storage,
+    localStorage,
+    auth: createAuth(db, config, devSignInLinks(config)),
+    inngest,
+    functions: createFunctions(inngest, deps),
+  };
   return cache.__ottoRuntime;
+}
+
+/**
+ * R2 when configured. Otherwise, outside production, files go to the local
+ * disk and are served by /api/files. STORAGE_DRIVER forces one or the other.
+ */
+function pickStorage(config: DashboardConfig): {
+  storage: Storage;
+  localStorage: LocalStorage | undefined;
+} {
+  const driver = process.env.STORAGE_DRIVER;
+  const r2 = readR2Config(process.env);
+  if (driver !== 'local' && r2) return { storage: createR2Storage(r2), localStorage: undefined };
+  if (driver === 'r2' || config.production) {
+    consoleLogger.warn('storage_not_configured', { hint: 'Set R2_* in .env.local' });
+    return { storage: createUnconfiguredStorage(), localStorage: undefined };
+  }
+  const local = createLocalStorage({
+    dir:
+      process.env.LOCAL_STORAGE_DIR ||
+      defaultLocalStorageDir(resolve(/* turbopackIgnore: true */ process.cwd())),
+    baseUrl: `${config.appUrl}/api/files`,
+  });
+  consoleLogger.info('storage_local', { dir: local.dir });
+  return { storage: local, localStorage: local };
 }

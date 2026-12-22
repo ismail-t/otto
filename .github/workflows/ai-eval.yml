@@ -1,14 +1,9 @@
 name: AI eval
 
-# Runs the labelled reports through the real models when the AI code or the
-# eval set changes, and on demand from the Actions tab. Costs a few dollars a
-# run, so it does not run on every pull request.
+# Runs the labelled reports through the real models. Manual only: it costs a
+# few dollars a run, so start it from the Actions tab ("Run workflow") after
+# changing prompts, models or redaction.
 on:
-  pull_request:
-    paths:
-      - packages/ai/**
-      - packages/redact/**
-      - packages/types/src/**
   workflow_dispatch:
 
 concurrency:

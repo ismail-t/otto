@@ -29,6 +29,13 @@
       "when": 1797856955145,
       "tag": "0003_ai_pipeline",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797923876269,
+      "tag": "0004_dashboard_auth",
+      "breakpoints": true
     }
   ]
 }
