@@ -94,12 +94,31 @@ export interface Core {
   /** Keeps the launcher's aria-expanded in step with the panel. */
   setOpen(open: boolean): void;
   launcher(): HTMLElement | null;
+  /** Loads and mounts the panel UI (proactive prompts use it for the toast). */
+  ui(): Promise<UiController>;
+}
+
+/** A proactive prompt the watcher asks the UI to show (P-03). */
+export interface PromptToast {
+  eventId: string;
+  question: string;
+  /** Where the friction happened, if on an element. */
+  element: Element | null;
+  /** "Not now" or "Don't ask again". "Tell us" is recorded when the feedback arrives. */
+  done(outcome: 'dismissed' | 'muted'): void;
 }
 
 export interface UiController {
   open(options?: OpenOptions): void;
   close(): void;
   toggle(): void;
+  /** Shows a proactive prompt; false when the panel is open and it was not shown. */
+  prompt(toast: PromptToast): boolean;
+}
+
+/** The lazily loaded friction watcher (P-01), loaded only when the project has prompts on. */
+export interface WatchModule {
+  watch(core: Core): void;
 }
 
 export interface UiModule {

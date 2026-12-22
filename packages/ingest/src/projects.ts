@@ -1,6 +1,13 @@
-import { type Database, PUBLIC_KEY_PATTERN, projects } from '@otto/db';
-import type { Branding, PrivacyMasks, PromptSettings } from '@otto/types';
-import { eq } from 'drizzle-orm';
+import { type Database, PUBLIC_KEY_PATTERN, projects, promptRules } from '@otto/db';
+import {
+  type Branding,
+  CORE_FRICTION_KINDS,
+  DEFAULT_PROMPT_QUESTION,
+  type PrivacyMasks,
+  type PromptSettings,
+  type WidgetPromptRule,
+} from '@otto/types';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 
 export interface ProjectInfo {
   id: string;
@@ -10,6 +17,8 @@ export interface ProjectInfo {
   branding: Branding;
   privacyMasks: PrivacyMasks;
   promptSettings: PromptSettings;
+  /** Active friction rules (P-05), as the widget gets them. */
+  promptRules: WidgetPromptRule[];
 }
 
 export interface ProjectResolver {
@@ -56,7 +65,7 @@ export function createProjectResolver(
       let value: ProjectInfo | null = null;
       if (row && !row.archivedAt) {
         const { archivedAt: _, ...info } = row;
-        value = info;
+        value = { ...info, promptRules: await activeRules(db, row.workspaceId, row.id) };
       }
 
       if (cache.size >= MAX_ENTRIES) cache.clear();
@@ -64,4 +73,45 @@ export function createProjectResolver(
       return value;
     },
   };
+}
+
+const CORE = new Set<string>(CORE_FRICTION_KINDS);
+
+/** Active friction rules for a project, oldest first, with only the kinds the widget detects. */
+export async function activeRules(
+  db: Database,
+  workspaceId: string,
+  projectId: string,
+): Promise<WidgetPromptRule[]> {
+  const rows = await db
+    .select({
+      id: promptRules.id,
+      question: promptRules.question,
+      conditions: promptRules.conditions,
+      sampleRate: promptRules.sampleRate,
+      delayMs: promptRules.delayMs,
+    })
+    .from(promptRules)
+    .where(
+      and(
+        eq(promptRules.workspaceId, workspaceId),
+        eq(promptRules.projectId, projectId),
+        eq(promptRules.kind, 'friction'),
+        eq(promptRules.active, true),
+        isNull(promptRules.archivedAt),
+      ),
+    )
+    .orderBy(asc(promptRules.createdAt));
+  return rows
+    .map((r) => ({
+      id: r.id,
+      question: r.question.trim() || DEFAULT_PROMPT_QUESTION,
+      kinds: (r.conditions.frictionKinds ?? CORE_FRICTION_KINDS).filter((k) => CORE.has(k)),
+      include: r.conditions.urlPatterns ?? [],
+      exclude: r.conditions.excludeUrlPatterns ?? [],
+      plans: r.conditions.accountPlans ?? [],
+      sampleRate: r.sampleRate,
+      delayMs: r.delayMs,
+    }))
+    .filter((r) => r.kinds.length > 0 && r.sampleRate > 0);
 }

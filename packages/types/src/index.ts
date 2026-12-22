@@ -135,6 +135,53 @@ export const FRICTION_KINDS = [
 ] as const;
 export type FrictionKind = (typeof FRICTION_KINDS)[number];
 
+/** P-01: the signals the widget detects today. The others are P-02 (later). */
+export const CORE_FRICTION_KINDS = [
+  'rage_click',
+  'repeated_error',
+  'failed_request_after_action',
+] as const satisfies readonly FrictionKind[];
+export type CoreFrictionKind = (typeof CORE_FRICTION_KINDS)[number];
+
+export const PROMPT_LIMITS = {
+  questionMaxLength: 120,
+  /** Signals the widget sends in one batch. */
+  signalsPerBatch: 20,
+  rulesPerProject: 20,
+  patternsPerList: 20,
+  patternMaxLength: 200,
+  maxDelayMs: 60_000,
+} as const;
+
+export const DEFAULT_PROMPT_QUESTION = 'Something not working here?';
+
+/**
+ * P-05: does a URL match a page pattern? `*` matches anything. A pattern
+ * starting with `/` is matched against the path and query only, so
+ * `/settings*` works on any host; other patterns against the whole URL.
+ * Case is ignored.
+ */
+export function matchesPattern(url: string, pattern: string): boolean {
+  const p = pattern.trim();
+  if (!p) return false;
+  let target = url;
+  if (p.startsWith('/')) {
+    const at = url.indexOf('/', url.indexOf('//') + 2);
+    target = url.includes('//') ? (at < 0 ? '/' : url.slice(at)) : url;
+  }
+  const re = new RegExp(
+    `^${p
+      .split('*')
+      .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+      .join('.*')}$`,
+    'i',
+  );
+  return re.test(target);
+}
+
+export const matchesAny = (url: string, patterns: readonly string[]) =>
+  patterns.some((p) => matchesPattern(url, p));
+
 export const NOTIFICATION_CHANNELS = ['in_app', 'email'] as const;
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
 
@@ -265,6 +312,51 @@ export interface WidgetConfig {
   projectName: string;
   /** P-07: ask follow-up questions when feedback is vague. */
   followups: boolean;
+  /** P-03, P-05, P-06: present only when the project has prompts on and an active rule. */
+  prompts?: WidgetPrompts;
+}
+
+/** A friction rule as the widget sees it: public, no names or ids of people. */
+export interface WidgetPromptRule {
+  id: string;
+  question: string;
+  kinds: FrictionKind[];
+  /** Page patterns to include; empty means every page. */
+  include: string[];
+  exclude: string[];
+  /** Account plans to include (from `identify()`); empty means everyone. */
+  plans: string[];
+  /** 0 to 1. */
+  sampleRate: number;
+  delayMs: number;
+}
+
+export interface WidgetPrompts extends Omit<PromptSettings, 'enabled' | 'followups'> {
+  rules: WidgetPromptRule[];
+}
+
+/** Body of `POST /v1/signals`: friction seen on a page (P-01), for hotspots. */
+export interface SignalBatch {
+  signals: { kind: FrictionKind; url: string; selector?: string }[];
+}
+
+/** Body of `POST /v1/prompts`: may the widget show this prompt now? (P-06) */
+export interface PromptRequest {
+  ruleId: string;
+  kind: FrictionKind;
+  url: string;
+  anonymousId: string;
+  userId?: string;
+}
+
+export type PromptDecision =
+  | { show: true; eventId: string }
+  | { show: false; reason: 'off' | 'blocked_page' | 'muted' | 'cooldown' | 'too_soon' };
+
+/** Body of `POST /v1/prompts/{eventId}/outcome`. */
+export interface PromptOutcomeReport {
+  anonymousId: string;
+  outcome: 'dismissed' | 'muted';
 }
 
 /** Body of `POST /v1/widget-errors`: the widget's own errors, never host page data. */
@@ -467,17 +559,22 @@ export interface PromptSettings {
   followups?: boolean;
 }
 
+/** Proactive prompts are off until someone turns them on for a project. */
 export const DEFAULT_PROMPT_SETTINGS: PromptSettings = {
-  enabled: true,
+  enabled: false,
   maxPerSession: 1,
   maxPerUserDays: 7,
   dismissCooldownDays: 30,
   urlBlocklist: ['*/checkout*', '*/payment*'],
 };
 
-/** P-05. Kept loose until the rule engine is built in milestone 7. */
+/** P-05. `event`, traits and `minOccurrences` are for moment prompts (P-04, later). */
 export interface PromptConditions {
+  /** Pages to include; missing or empty means every page. */
   urlPatterns?: string[];
+  excludeUrlPatterns?: string[];
+  /** Account plans from `identify()`; missing or empty means everyone. */
+  accountPlans?: string[];
   event?: string;
   frictionKinds?: FrictionKind[];
   userTraits?: Traits;

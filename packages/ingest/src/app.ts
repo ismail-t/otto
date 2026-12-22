@@ -10,9 +10,13 @@ import {
   type UploadContentType,
   type UploadTicket,
   type WidgetConfig,
+  type WidgetPrompts,
 } from '@otto/types';
 import {
   followupRequestSchema,
+  promptOutcomeSchema,
+  promptRequestSchema,
+  signalBatchSchema,
   submissionPayloadSchema,
   uploadRequestSchema,
   widgetErrorReportSchema,
@@ -27,6 +31,7 @@ import { consoleLogger, errorFields, IngestError, type Logger } from './errors';
 import { clientIp, hashIp } from './ip';
 import { isOriginAllowed } from './origin';
 import { createProjectResolver, type ProjectInfo } from './projects';
+import { decidePrompt, recordOutcome, recordSignals } from './prompts';
 import type { RateLimiter, RateLimitRule } from './rate-limit';
 import { createSubmission } from './submissions';
 
@@ -64,6 +69,19 @@ export interface FollowupArgs {
   draft: FollowupRequest;
 }
 
+/** P-03, P-05, P-06: what the widget needs for prompts, or nothing when they are off. */
+export function prompts(project: ProjectInfo): WidgetPrompts | undefined {
+  const s = project.promptSettings;
+  if (!s.enabled || !project.promptRules.length) return undefined;
+  return {
+    rules: project.promptRules,
+    maxPerSession: s.maxPerSession,
+    maxPerUserDays: s.maxPerUserDays,
+    dismissCooldownDays: s.dismissCooldownDays,
+    urlBlocklist: s.urlBlocklist,
+  };
+}
+
 /** P-07 is on unless the project turned it off. */
 export const followupsEnabled = (project: Pick<ProjectInfo, 'promptSettings'>) =>
   project.promptSettings?.followups !== false;
@@ -84,6 +102,8 @@ export function isProjectUploadKey(key: string, project: ProjectInfo): boolean {
     key.slice(prefix.length),
   );
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function zodFields(error: z.ZodError): Record<string, string> {
   const fields: Record<string, string> = {};
@@ -232,12 +252,14 @@ export function createIngestApp(deps: IngestDeps) {
   app.get('/v1/config', requireProject({ queryKey: true }), (c) => {
     const project = c.get('project');
     const { displayName, brandColor, theme, launcher, strings } = project.branding;
+    const promptConfig = prompts(project);
     const config: WidgetConfig = {
       branding: { brandColor, theme, launcher, strings },
       maskSelectors: project.privacyMasks.selectors ?? [],
       screenshots: project.privacyMasks.screenshots !== false,
       projectName: displayName?.trim() || project.name,
       followups: Boolean(deps.followup) && followupsEnabled(project),
+      ...(promptConfig ? { prompts: promptConfig } : {}),
     };
     c.header('cache-control', 'public, max-age=60');
     c.header('vary', 'Origin');
@@ -398,6 +420,81 @@ export function createIngestApp(deps: IngestDeps) {
       } finally {
         clearTimeout(timer);
       }
+    },
+  );
+
+  // P-01: friction seen on a page, for the hotspots view. Sent as a simple
+  // request (key in the query, text body) so it works from `sendBeacon`.
+  app.post(
+    '/v1/signals',
+    limitBody(16 * 1024),
+    requireProject({ queryKey: true }),
+    rateLimit((c) => [
+      { key: `ip:signals:${c.get('ipHash')}`, limit: config.promptIpRateLimitPerMinute },
+    ]),
+    async (c) => {
+      let body: unknown;
+      try {
+        body = JSON.parse(await c.req.text());
+      } catch {
+        throw new IngestError(400, 'invalid_json', 'Request body must be valid JSON.');
+      }
+      const parsed = signalBatchSchema.safeParse(body);
+      if (!parsed.success) {
+        throw new IngestError(400, 'invalid_payload', 'Invalid signals.', zodFields(parsed.error));
+      }
+      const project = c.get('project');
+      const recorded = await recordSignals(db, project, parsed.data, now());
+      logger.info('signals_recorded', { projectId: project.id, count: recorded });
+      return c.body(null, 204);
+    },
+  );
+
+  // P-06: may the widget show a prompt now? Records the prompt when it may.
+  app.post(
+    '/v1/prompts',
+    limitBody(8 * 1024),
+    requireProject(),
+    rateLimit((c) => [
+      { key: `ip:prompts:${c.get('ipHash')}`, limit: config.promptIpRateLimitPerMinute },
+    ]),
+    async (c) => {
+      const parsed = promptRequestSchema.safeParse(await readJson(c));
+      if (!parsed.success) {
+        throw new IngestError(
+          400,
+          'invalid_payload',
+          'Invalid prompt request.',
+          zodFields(parsed.error),
+        );
+      }
+      const project = c.get('project');
+      const decision = await decidePrompt(db, project, parsed.data, now());
+      logger.info('prompt_decided', {
+        projectId: project.id,
+        show: decision.show,
+        ...(decision.show ? {} : { reason: decision.reason }),
+      });
+      return c.json(decision);
+    },
+  );
+
+  app.post(
+    '/v1/prompts/:eventId/outcome',
+    limitBody(4 * 1024),
+    requireProject(),
+    rateLimit((c) => [
+      { key: `ip:prompts:${c.get('ipHash')}`, limit: config.promptIpRateLimitPerMinute },
+    ]),
+    async (c) => {
+      const eventId = c.req.param('eventId');
+      const parsed = promptOutcomeSchema.safeParse(await readJson(c));
+      if (!parsed.success || !UUID.test(eventId)) {
+        throw new IngestError(400, 'invalid_payload', 'Invalid prompt outcome.');
+      }
+      const saved = await recordOutcome(db, c.get('project'), eventId, parsed.data, now());
+      if (!saved) throw new IngestError(404, 'not_found', 'No such prompt for this visitor.');
+      return c.body(null, 204);
     },
   );
 

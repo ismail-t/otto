@@ -10,7 +10,7 @@ import {
 } from '@otto/types';
 import type { TargetedEvent, TargetedKeyboardEvent } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { Buffers, Core, OpenOptions } from '../core/types';
+import type { Buffers, Core, OpenOptions, PromptToast } from '../core/types';
 import { ApiFailure, askFollowups, submit, uploadScreenshot } from './api';
 import { describeElement, type Pinned } from './element';
 import { collectEnv } from './env';
@@ -24,7 +24,12 @@ export interface Bridge {
   open(options?: OpenOptions): void;
   close(): void;
   toggle(): void;
+  prompt(toast: PromptToast): boolean;
 }
+
+/** How long an unanswered prompt stays before it quietly goes (counts as ignored). */
+const TOAST_MS = 20_000;
+const TOAST_WIDTH = 300;
 
 type Step = 'compose' | 'picking' | 'sending' | 'sent';
 type Shot = { status: 'taking' } | { status: 'ready'; blob: Blob; url: string } | null;
@@ -130,6 +135,10 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   /** P-07: questions from the AI, shown once before sending. */
   const [questions, setQuestions] = useState<string[]>([]);
+  /** P-03: the proactive prompt on screen, and where to put it. */
+  const [toast, setToast] = useState<{ prompt: PromptToast; rect: DOMRect | null } | null>(null);
+  /** Set when the panel was opened from a prompt: the feedback answers it. */
+  const fromPrompt = useRef<string | null>(null);
   const [answers, setAnswers] = useState<string[]>([]);
   const asked = useRef(false);
   const firstAnswer = useRef<HTMLTextAreaElement>(null);
@@ -189,7 +198,15 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
     }, 60);
   };
 
-  const openPanel = (options?: OpenOptions) => {
+  const openPanel = (options?: OpenOptions, prompt?: PromptToast) => {
+    setToast(null);
+    if (prompt) {
+      fromPrompt.current = prompt.eventId;
+      const el = prompt.element;
+      if (el?.isConnected) {
+        setPinned(describeElement(el, core.selector, core.maskSelector, t('privateElement')));
+      }
+    }
     if (options?.type && FEEDBACK_TYPES.includes(options.type)) setType(options.type);
     if (typeof options?.text === 'string') setText(options.text.slice(0, 5000));
     if (open) {
@@ -236,11 +253,18 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
     setQuestions([]);
     setAnswers([]);
     asked.current = false;
+    fromPrompt.current = null;
     clientId.current = newClientId();
   }
 
   // The loader's API calls land here.
-  bridge.open = act('ui.open', openPanel);
+  bridge.open = act('ui.open', (options?: OpenOptions) => openPanel(options));
+  bridge.prompt = (prompt) => {
+    if (open) return false;
+    const el = prompt.element;
+    setToast({ prompt, rect: el?.isConnected ? el.getBoundingClientRect() : null });
+    return true;
+  };
   bridge.close = act('ui.close', closePanel);
   bridge.toggle = act('ui.toggle', () => (open ? closePanel() : openPanel()));
 
@@ -299,6 +323,33 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
 
   useEffect(() => () => stopPicking.current?.(), []);
 
+  // An unanswered prompt goes away by itself; no outcome means "ignored".
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const endToast = (outcome: 'dismissed' | 'muted') =>
+    act(`ui.prompt.${outcome}`, () => {
+      toast?.prompt.done(outcome);
+      setToast(null);
+    });
+
+  const tellUs = act('ui.prompt.open', () => {
+    if (toast) openPanel(undefined, toast.prompt);
+  });
+
+  /** Next to the element when there is one, else above the launcher. */
+  const toastPlace = (): Record<string, string> => {
+    const r = toast?.rect;
+    if (mobile || !r) return {};
+    const left = Math.min(Math.max(r.left, 16), innerWidth - TOAST_WIDTH - 16);
+    return r.bottom + 180 < innerHeight
+      ? { left: `${left}px`, top: `${r.bottom + 10}px` }
+      : { left: `${left}px`, bottom: `${Math.max(innerHeight - r.top + 10, 16)}px` };
+  };
+
   const send = async (skip = false) => {
     if (step === 'sending') return;
     const body = text.trim();
@@ -351,7 +402,8 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
         ...(type ? { type } : {}),
         text: body,
         ...(!id.user && mail ? { email: mail } : {}),
-        source: 'manual',
+        source: fromPrompt.current ? 'friction' : 'manual',
+        ...(fromPrompt.current ? { promptEventId: fromPrompt.current } : {}),
         ...(id.user ? { user: id.user } : { anonymousId: id.anonymousId }),
         ...(id.account ? { account: id.account } : {}),
         evidence: {
@@ -495,6 +547,60 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
 
   return (
     <div class="otto" data-theme={mode} style={vars}>
+      <div role="status" class="o-sr">
+        {toast ? `${toast.prompt.question} ${t('promptHint')}` : ''}
+      </div>
+      {toast && !showPanel && (
+        <section
+          aria-label={t('promptLabel')}
+          onKeyDown={act('ui.prompt.keys', (event: TargetedKeyboardEvent<HTMLElement>) => {
+            if (event.key === 'Escape') endToast('dismissed')();
+          })}
+          style={toastPlace()}
+          class={`o-panel fixed z-[2147483002] flex flex-col gap-3 rounded-xl bg-panel p-4 text-fg ${
+            mobile
+              ? 'inset-x-3 bottom-3'
+              : toast.rect
+                ? 'w-[300px]'
+                : `${side} w-[300px] ${launcherShown ? 'bottom-[76px]' : 'bottom-6'}`
+          }`}
+        >
+          <div class="flex items-start gap-2.5">
+            <p class="min-w-0 flex-1 font-strong">{toast.prompt.question}</p>
+            <button
+              type="button"
+              onClick={endToast('dismissed')}
+              aria-label={t('promptNotNow')}
+              class={`-mt-1 -mr-1.5 grid shrink-0 place-items-center rounded-md text-muted hover:bg-tint ${mobile ? 'size-11' : 'size-8'}`}
+            >
+              <CloseIcon size={14} />
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={tellUs}
+              class={`rounded-lg bg-accent px-3.5 font-strong text-on-accent hover:bg-[color-mix(in_srgb,var(--o-accent)_86%,black)] ${mobile ? 'min-h-11' : 'min-h-9'}`}
+            >
+              {t('promptTellUs')}
+            </button>
+            <button
+              type="button"
+              onClick={endToast('dismissed')}
+              class={`rounded-lg border border-field-line px-3 hover:bg-tint ${mobile ? 'min-h-11' : 'min-h-9'}`}
+            >
+              {t('promptNotNow')}
+            </button>
+            <button
+              type="button"
+              onClick={endToast('muted')}
+              class={`ml-auto rounded-md px-1 text-sm text-muted underline underline-offset-[3px] hover:text-fg ${mobile ? 'min-h-11' : 'min-h-9'}`}
+            >
+              {t('promptMute')}
+            </button>
+          </div>
+        </section>
+      )}
       {showPanel && mobile && (
         <div
           class="fixed inset-0 z-[2147483001] bg-[rgba(13,26,22,0.42)]"

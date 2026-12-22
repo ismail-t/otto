@@ -8,8 +8,16 @@
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { serve } from '@hono/node-server';
-import { evidence, reporters, submissions } from '@otto/db';
-import { seed } from '@otto/db/seed';
+import {
+  evidence,
+  frictionSignals,
+  projects,
+  promptEvents,
+  promptRules,
+  reporters,
+  submissions,
+} from '@otto/db';
+import { seed, seedIds } from '@otto/db/seed';
 import { createTestDb } from '@otto/db/testing';
 import {
   createIngestApp,
@@ -57,6 +65,29 @@ const logger: Logger = {
 
 const { db } = await createTestDb();
 await seed(db);
+
+// P-03: prompts on for the playground's project, for rage clicks only (so the
+// other specs, which never triple-click, are never prompted). Billing is blocked.
+await db
+  .update(projects)
+  .set({
+    promptSettings: {
+      enabled: true,
+      maxPerSession: 1,
+      maxPerUserDays: 7,
+      dismissCooldownDays: 30,
+      urlBlocklist: ['*/billing*'],
+    },
+  })
+  .where(eq(projects.id, seedIds.demoApp));
+await db.insert(promptRules).values({
+  workspaceId: seedIds.demo,
+  projectId: seedIds.demoApp,
+  name: 'Rage clicks',
+  kind: 'friction',
+  question: 'Stuck on something?',
+  conditions: { frictionKinds: ['rage_click'] },
+});
 
 const ingest = createIngestApp({
   db,
@@ -157,6 +188,33 @@ app.get('/__test/count', async (c) => {
 
 app.get('/__test/logs', (c) => c.json(logs));
 app.get('/__test/followup-drafts', (c) => c.json(drafts));
+app.get('/__test/prompt-events', async (c) =>
+  c.json(
+    await db
+      .select({
+        id: promptEvents.id,
+        outcome: promptEvents.outcome,
+        frictionKind: promptEvents.frictionKind,
+        anonymousId: promptEvents.anonymousId,
+      })
+      .from(promptEvents)
+      .where(eq(promptEvents.projectId, seedIds.demoApp))
+      .orderBy(desc(promptEvents.shownAt)),
+  ),
+);
+app.get('/__test/signals', async (c) =>
+  c.json(
+    await db
+      .select({
+        kind: frictionSignals.kind,
+        url: frictionSignals.url,
+        selector: frictionSignals.selector,
+        count: frictionSignals.count,
+      })
+      .from(frictionSignals)
+      .where(eq(frictionSignals.projectId, seedIds.demoApp)),
+  ),
+);
 
 serve({ fetch: app.fetch, port: PORT }, () => {
   console.log(`e2e API on ${BASE}`);

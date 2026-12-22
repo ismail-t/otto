@@ -12,12 +12,15 @@ import type {
   OttoEvent,
   UiController,
   UiModule,
+  WatchModule,
 } from './types';
 import { VERSION } from './version';
 
 export interface CreateOttoOptions {
   /** Loads the panel UI. The loader imports `ui.js` next to itself; the npm build bundles it. */
   loadUi: () => Promise<UiModule>;
+  /** Loads the friction watcher, for projects with proactive prompts on (P-01). */
+  loadWatch?: () => Promise<WatchModule>;
   /** API origin when `init()` does not give one. */
   defaultApiUrl?: string;
 }
@@ -148,6 +151,7 @@ export function createOtto(opts: CreateOttoOptions): OttoApi {
       emit,
       setOpen: (open) => launcher?.setAttribute('aria-expanded', String(open)),
       launcher: () => launcher,
+      ui: () => getUi(),
     };
   };
 
@@ -213,6 +217,15 @@ export function createOtto(opts: CreateOttoOptions): OttoApi {
                         () => {},
                       ),
                   ),
+                );
+              }
+              // P-01: the watcher loads a little after the page, never in its way.
+              if (loaded.prompts && opts.loadWatch) {
+                setTimeout(
+                  guard('watch', () =>
+                    opts.loadWatch?.().then((m) => m.watch(core()), report.bind(0, 'watch.load')),
+                  ),
+                  3000,
                 );
               }
               resolve();

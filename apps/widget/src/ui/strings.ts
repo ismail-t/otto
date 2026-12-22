@@ -68,6 +68,11 @@ export const EN = {
   followupHint: 'Answer what you can, or skip. It helps the team act on it sooner.',
   followupSkip: 'Skip and send',
   followupBack: 'Edit your feedback',
+  promptLabel: 'A quick question',
+  promptHint: 'You can tell us, or say not now.',
+  promptTellUs: 'Tell us',
+  promptNotNow: 'Not now',
+  promptMute: "Don't ask again",
 } as const;
 
 export type StringKey = keyof typeof EN;

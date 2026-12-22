@@ -6,10 +6,11 @@
  *   Otto.init({ projectKey: 'pk_live_…', apiUrl: 'https://otto.example.com' });
  */
 import { createOtto } from './core/otto';
-import type { UiModule } from './core/types';
+import type { UiModule, WatchModule } from './core/types';
 
 export const Otto = createOtto({
   loadUi: () => import('./ui/index') as Promise<UiModule>,
+  loadWatch: () => import('./watch/index') as Promise<WatchModule>,
 });
 
 export type {

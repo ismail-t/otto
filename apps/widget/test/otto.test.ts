@@ -11,7 +11,7 @@ function configResponse(body: unknown, status = 200) {
 
 function setup() {
   let core: Core | undefined;
-  const controller = { open: vi.fn(), close: vi.fn(), toggle: vi.fn() };
+  const controller = { open: vi.fn(), close: vi.fn(), toggle: vi.fn(), prompt: vi.fn(() => true) };
   const ui: UiModule = {
     mount: vi.fn((c: Core) => {
       core = c;
