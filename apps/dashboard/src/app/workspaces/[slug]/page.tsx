@@ -27,11 +27,11 @@ const TABS: { view: InboxView; label: string }[] = [
 ];
 
 const EMPTY: Record<InboxView, string> = {
-  open: 'Nothing waiting. New reports appear here a few seconds after someone sends one.',
-  sent: 'No reports have gone to Linear yet. Linear arrives in the next milestone.',
-  merged: 'No reports have been merged into an existing issue yet.',
-  ignored: 'Nothing ignored. Spam, tests and empty reports land here.',
-  all: 'No reports yet. Install the widget on a project to start collecting them.',
+  open: 'Nothing waiting. New feedback appears here a few seconds after someone sends it.',
+  sent: 'Nothing has gone to Linear yet. Connect Linear in Settings to start sending.',
+  merged: 'No feedback has been added to an existing issue yet.',
+  ignored: 'Nothing ignored. Spam, tests and empty feedback land here.',
+  all: 'No feedback yet. Install the widget on a project to start collecting it.',
 };
 
 export default async function InboxPage({
@@ -101,7 +101,7 @@ export default async function InboxPage({
         </div>
       </header>
 
-      <nav aria-label="Report status" className="mb-4 border-b border-line">
+      <nav aria-label="Feedback status" className="mb-4 border-b border-line">
         <ul className="-mb-px flex gap-5 overflow-x-auto">
           {TABS.map(({ view, label }) => {
             const active = filters.view === view;
@@ -141,7 +141,7 @@ export default async function InboxPage({
       </div>
 
       <section
-        aria-label="Reports"
+        aria-label="Feedback"
         className="overflow-hidden rounded-xl border border-line bg-panel"
       >
         {tableRows.length > 0 ? (
@@ -153,7 +153,7 @@ export default async function InboxPage({
           />
         ) : (
           <div className="px-6 py-14 text-center">
-            <p className="font-semibold">{hasFilters ? 'No matching reports' : 'Inbox clear'}</p>
+            <p className="font-semibold">{hasFilters ? 'No matching feedback' : 'Inbox clear'}</p>
             <p className="mx-auto mt-1 max-w-md text-sm text-muted">
               {hasFilters ? 'Try other words or clear the filters.' : EMPTY[filters.view]}
             </p>
@@ -208,5 +208,5 @@ export default async function InboxPage({
 
 function firstLine(text: string): string {
   const line = text.trim().split('\n')[0] ?? '';
-  return line.length > 140 ? `${line.slice(0, 139)}…` : line || '(empty report)';
+  return line.length > 140 ? `${line.slice(0, 139)}…` : line || '(empty feedback)';
 }

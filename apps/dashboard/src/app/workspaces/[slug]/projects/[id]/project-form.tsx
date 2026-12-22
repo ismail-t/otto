@@ -42,7 +42,7 @@ export function ProjectForm({ slug, id, values }: { slug: string; id: string; va
         <Field
           id="allowedDomains"
           label="Allowed web addresses"
-          hint="One per line. Reports are only accepted from these sites. Use https://*.example.com for all subdomains."
+          hint="One per line. Feedback is only accepted from these sites. Use https://*.example.com for all subdomains."
           error={err.allowedDomains}
         >
           <Textarea
@@ -69,7 +69,7 @@ export function ProjectForm({ slug, id, values }: { slug: string; id: string; va
           <span>
             <span className="font-semibold">Take screenshots</span>
             <span className="block text-sm text-muted">
-              Hidden areas below are blacked out before a screenshot leaves the reporter&rsquo;s
+              Hidden areas below are blacked out before a screenshot leaves the person&rsquo;s
               browser. Typed text and passwords are never captured either way.
             </span>
           </span>

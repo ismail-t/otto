@@ -613,8 +613,8 @@ async function create(
     api.createAttachment({
       id: linearIdFor('attachment', ids.submissionId),
       issueId,
-      title: `Otto report ${report.ref}`,
-      subtitle: 'Reporter’s words, screenshot and context',
+      title: `Otto feedback ${report.ref}`,
+      subtitle: 'Their words, screenshot and context',
       url: report.reportUrl,
     }),
   );

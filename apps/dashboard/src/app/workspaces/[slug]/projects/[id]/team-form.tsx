@@ -40,7 +40,7 @@ export function TeamForm({
             <span className="text-accent-text">
               Saved.
               {state.sent
-                ? ` Sending ${state.sent} waiting report${state.sent === 1 ? '' : 's'}.`
+                ? ` Sending ${state.sent} waiting ${state.sent === 1 ? 'item' : 'items'} of feedback.`
                 : ''}
             </span>
           )}
@@ -48,7 +48,7 @@ export function TeamForm({
         </span>
       </div>
       <p id="team-help" className="text-xs text-muted">
-        Issues land in the team&rsquo;s Triage. Reports wait here until a team is chosen.
+        Issues land in the team&rsquo;s Triage. Feedback waits here until a team is chosen.
       </p>
     </form>
   );

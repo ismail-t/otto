@@ -153,7 +153,7 @@ describe('issue text', () => {
     const d = issueDescription(report());
     expect(d).toContain('Clicking Export on the reports page does nothing.');
     expect(d).toContain('1. Open the reports page _(Went to /reports)_');
-    expect(d).toContain('2. Click Export _(reporter: “I clicked it three times”)_');
+    expect(d).toContain('2. Click Export _(they said: “I clicked it three times”)_');
     expect(d).toContain('> Export button does nothing\n> I clicked it three times.');
     expect(d).toContain('— Ada Park (Northwind, pro plan)');
     expect(d).toContain('![Screenshot](https://uploads.linear.app/x/shot.png)');
@@ -198,7 +198,7 @@ describe('issue text', () => {
   it('writes a customer request, or a comment when those are unavailable', () => {
     const r = report();
     expect(mergeBody(r, false)).toMatch(/^Ada Park \(Northwind, pro plan\) via Otto/);
-    expect(mergeBody(r, true)).toMatch(/^Another person reported this through Otto/);
+    expect(mergeBody(r, true)).toMatch(/^Someone else sent this feedback through Otto/);
   });
 });
 

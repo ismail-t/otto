@@ -48,7 +48,7 @@ export default async function ProjectPage({
         </p>
         <CopySnippet snippet={installSnippet(config.appUrl, project.publicKey)} />
         <p className="mt-2 text-xs text-muted">
-          The key in this code can only send reports, so it is safe to put in a web page.
+          The key in this code can only send feedback, so it is safe to put in a web page.
         </p>
       </section>
 
@@ -72,7 +72,7 @@ export default async function ProjectPage({
             >
               Settings
             </Link>{' '}
-            to choose where this project&rsquo;s reports go.
+            to choose where this project&rsquo;s feedback goes.
           </p>
         )}
       </section>

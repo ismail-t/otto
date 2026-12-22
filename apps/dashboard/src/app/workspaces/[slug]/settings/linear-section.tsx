@@ -4,8 +4,8 @@ import { type LinearStatus, linearErrorText } from '@/server/linear';
 import { disconnectLinearAction } from './actions';
 
 const FLASH: Record<string, { text: string; ok: boolean }> = {
-  connected: { text: 'Linear is connected. New reports will go there.', ok: true },
-  disconnected: { text: 'Linear is disconnected. Reports stay in Otto.', ok: true },
+  connected: { text: 'Linear is connected. New feedback will go there.', ok: true },
+  disconnected: { text: 'Linear is disconnected. Feedback stays in Otto.', ok: true },
   declined: { text: 'Linear was not connected: the request was declined.', ok: false },
   failed: { text: 'Linear could not be connected. Try again.', ok: false },
   not_set_up: { text: 'Linear is not set up on this server yet.', ok: false },
@@ -67,9 +67,9 @@ export function LinearSection({
       ) : !status ? (
         <>
           <p className="mt-2 text-muted">
-            Connect a Linear workspace and every report Otto receives from then on becomes a Linear
-            issue, or a customer request on the issue it duplicates. Older reports stay here until
-            you send them.
+            Connect a Linear workspace and all feedback Otto receives from then on becomes a Linear
+            issue, or a customer request on the issue it duplicates. Older feedback stays here until
+            you send it.
           </p>
           <a href={connectHref} className={`${buttonVariants({ variant: 'primary' })} mt-4`}>
             Connect Linear

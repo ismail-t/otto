@@ -11,9 +11,9 @@ export const metadata = { title: 'Settings · Otto' };
 
 const TASKS = {
   screen: 'Screening (spam and tests)',
-  understand: 'Writing up reports',
+  understand: 'Writing up feedback',
   judge: 'Checking duplicates',
-  embed: 'Finding similar reports',
+  embed: 'Finding similar feedback',
 } as const;
 
 const n = (v: number) => v.toLocaleString('en-GB');
@@ -57,7 +57,7 @@ export default async function SettingsPage({
         </h2>
         <dl className="mt-4 grid gap-4 sm:grid-cols-3">
           <Stat term="Estimated cost" value={usd(usage.costUsd)} />
-          <Stat term="Reports read" value={n(usage.reports)} />
+          <Stat term="Feedback read" value={n(usage.reports)} />
           <Stat
             term="Tokens used"
             value={`${n(usage.tokens)}`}
@@ -124,7 +124,8 @@ export default async function SettingsPage({
         )}
         <p className="mt-3 text-xs text-muted">
           Costs are estimates from Anthropic&rsquo;s list prices. Voyage, which finds similar
-          reports, bills separately and is shown without a cost. Your invoices are the real figures.
+          feedback, bills separately and is shown without a cost. Your invoices are the real
+          figures.
         </p>
 
         <BudgetForm slug={slug} budget={budget} />

@@ -68,7 +68,7 @@ export function InboxTable({
       const n = result.changed;
       setNotice(
         result.ok
-          ? `${n} ${n === 1 ? 'report' : 'reports'} ${ignored ? 'ignored' : 'restored'}.`
+          ? `${n} ${n === 1 ? 'item' : 'items'} ${ignored ? 'ignored' : 'restored'}.`
           : result.message,
       );
       setSelected(new Set());
@@ -111,20 +111,20 @@ export function InboxTable({
           </>
         ) : (
           <span className="text-muted" aria-live="polite">
-            {notice ?? 'Select reports to ignore or restore them in bulk.'}
+            {notice ?? 'Select feedback to ignore or restore it in bulk.'}
           </span>
         )}
       </div>
 
       <table className="w-full table-fixed border-collapse text-left">
-        <caption className="sr-only">Reports</caption>
+        <caption className="sr-only">Feedback</caption>
         <thead className="sr-only md:not-sr-only">
           <tr className="border-b border-line text-xs font-semibold text-muted">
             <th scope="col" className="w-11 px-4 py-2">
               <span className="sr-only">Select</span>
             </th>
             <th scope="col" className="py-2 pr-4">
-              Report
+              Feedback
             </th>
             <th scope="col" className="hidden w-24 py-2 pr-4 lg:table-cell">
               Severity
