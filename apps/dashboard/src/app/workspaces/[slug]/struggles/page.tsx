@@ -46,7 +46,7 @@ export default async function StrugglesPage({
           <h1 className="text-xl font-strong">Where people struggle</h1>
           <p className="mt-1 max-w-[640px] text-muted">
             Pages and buttons where people rage-click, hit the same error, or see an action fail.
-            Counted on projects with proactive prompts on, even when no one is asked.
+            Counted on every site with Otto installed, even when no one is asked.
           </p>
         </div>
         <nav aria-label="Time range" className="flex gap-1">
@@ -67,8 +67,7 @@ export default async function StrugglesPage({
 
       {spots.length === 0 ? (
         <p className="rounded-xl border border-line bg-panel p-5 text-muted">
-          Nothing yet. Signals show up here once a project has proactive prompts on, from its
-          project page.
+          Nothing yet. When people on a site with Otto struggle, it shows up here.
         </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-line bg-panel">

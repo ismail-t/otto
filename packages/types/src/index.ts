@@ -156,6 +156,21 @@ export const PROMPT_LIMITS = {
 export const DEFAULT_PROMPT_QUESTION = 'Something not working here?';
 
 /**
+ * Proactive prompts are always on (decided 2026-12-22). Without rules of its
+ * own, a project uses this one: every signal, every page, the default question.
+ */
+export const DEFAULT_PROMPT_RULE: WidgetPromptRule = {
+  id: 'default',
+  question: DEFAULT_PROMPT_QUESTION,
+  kinds: [...CORE_FRICTION_KINDS],
+  include: [],
+  exclude: [],
+  plans: [],
+  sampleRate: 1,
+  delayMs: 0,
+};
+
+/**
  * P-05: does a URL match a page pattern? `*` matches anything. A pattern
  * starting with `/` is matched against the path and query only, so
  * `/settings*` works on any host; other patterns against the whole URL.
@@ -312,7 +327,7 @@ export interface WidgetConfig {
   projectName: string;
   /** P-07: ask follow-up questions when feedback is vague. */
   followups: boolean;
-  /** P-03, P-05, P-06: present only when the project has prompts on and an active rule. */
+  /** P-03, P-05, P-06. Always sent by the API; missing only when it could not be reached. */
   prompts?: WidgetPrompts;
 }
 
@@ -549,17 +564,17 @@ export interface PrivacyMasks {
 
 /** P-06 */
 export interface PromptSettings {
+  /** Not used: prompts are always on (decided 2026-12-22). Kept so stored settings still parse. */
   enabled: boolean;
   maxPerSession: number;
   maxPerUserDays: number;
   dismissCooldownDays: number;
   /** URL patterns where proactive prompts never show. `*` matches anything. */
   urlBlocklist: string[];
-  /** P-07: ask follow-up questions when feedback is vague. Missing means on. */
+  /** Not used: follow-up questions are always on (decided 2026-12-22). */
   followups?: boolean;
 }
 
-/** Proactive prompts are off until someone turns them on for a project. */
 export const DEFAULT_PROMPT_SETTINGS: PromptSettings = {
   enabled: false,
   maxPerSession: 1,

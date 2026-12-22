@@ -1,6 +1,7 @@
 import { frictionSignals, projects, promptEvents, promptRules, submissions } from '@otto/db';
 import { seedIds } from '@otto/db/seed';
 import {
+  DEFAULT_PROMPT_RULE,
   DEFAULT_PROMPT_SETTINGS,
   type PromptDecision,
   type PromptRequest,
@@ -51,13 +52,27 @@ const request = (ruleId: string, over: Partial<PromptRequest> = {}): PromptReque
   ...over,
 });
 
-describe('prompt config [P-05]', () => {
-  it('is off by default, and on only with prompts enabled and an active rule', async () => {
+describe('prompt config [P-03, P-05]', () => {
+  it('is always on, with the built-in rule for projects without rules of their own', async () => {
+    const s = await setup();
+    await s.db.update(promptRules).set({ active: false });
+    const prompts = (await config(s)).prompts;
+    expect(prompts?.rules).toEqual([DEFAULT_PROMPT_RULE]);
+
+    const shown = await ask(s, request('default', { kind: 'repeated_error' }));
+    expect(shown.show).toBe(true);
+    if (!shown.show) return;
+    const [event] = await s.db
+      .select({ ruleId: promptEvents.ruleId })
+      .from(promptEvents)
+      .where(eq(promptEvents.id, shown.eventId));
+    expect(event?.ruleId).toBeNull(); // The built-in rule has no row.
+  });
+
+  it("uses the project's own active rules when it has some, keeping names private", async () => {
     const s = await setup({
       config: { ...readIngestConfig({ IP_HASH_SECRET: 'test' }), projectCacheTtlMs: 0 },
     });
-    expect((await config(s)).prompts).toBeUndefined();
-
     await s.db.insert(promptRules).values({
       workspaceId: seedIds.aux,
       projectId: seedIds.auxWebsite,
@@ -68,24 +83,13 @@ describe('prompt config [P-05]', () => {
     });
     const id = await withPrompts(s);
     const prompts = (await config(s)).prompts;
-    // The seeded rule is there too; the paused one and the moment rule are not.
     expect(prompts?.rules.map((r) => r.question)).toEqual([
       'Something not working here?',
       'Stuck on something?',
     ]);
-    expect(prompts?.rules[1]).toEqual({
-      id,
-      question: 'Stuck on something?',
-      kinds: ['rage_click'],
-      include: ['/reports*'],
-      exclude: [],
-      plans: [],
-      sampleRate: 1,
-      delayMs: 0,
-    });
-    expect(prompts?.maxPerSession).toBe(1);
-    expect(prompts?.urlBlocklist).toEqual(['*/checkout*', '*/payment*']);
-    expect(JSON.stringify(prompts)).not.toContain('Rage clicks on reports'); // Rule names stay private.
+    expect(prompts?.rules[1]?.id).toBe(id);
+    expect(JSON.stringify(prompts)).not.toContain('Rage clicks on reports');
+    expect(await ask(s, request('default'))).toEqual({ show: false, reason: 'off' });
   });
 });
 

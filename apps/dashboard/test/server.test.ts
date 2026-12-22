@@ -215,18 +215,6 @@ describe('dashboard data', () => {
         launcher: { label: 'Help', position: 'bottom-left' },
       });
       expect(saved?.privacyMasks).toEqual({ selectors: ['.secret'], screenshots: false });
-      // P-07: follow-ups are on until turned off, and other prompt settings stay.
-      expect(saved?.promptSettings.followups).toBeUndefined();
-      await updateProject(h.db, seedIds.aux, id, {
-        name: 'Client site',
-        allowedDomains: ['https://client.example'],
-        privacyMasks: { selectors: [] },
-        branding: {},
-        followups: false,
-      });
-      const off = await getProject(h.db, seedIds.aux, id);
-      expect(off?.promptSettings.followups).toBe(false);
-      expect(off?.promptSettings.maxPerSession).toBe(saved?.promptSettings.maxPerSession);
 
       // The same project can't be reached through another workspace.
       expect(await getProject(h.db, seedIds.demo, id)).toBeUndefined();

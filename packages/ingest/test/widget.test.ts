@@ -25,6 +25,13 @@ describe('GET /v1/config', () => {
       screenshots: true,
       projectName: 'AUX', // The display name, not the internal project name.
       followups: false, // No follow-up service in this app.
+      prompts: {
+        rules: [expect.objectContaining({ question: 'Something not working here?' })],
+        maxPerSession: 1,
+        maxPerUserDays: 7,
+        dismissCooldownDays: 30,
+        urlBlocklist: ['*/checkout*', '*/payment*'],
+      },
     });
   });
 

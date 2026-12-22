@@ -239,7 +239,8 @@ export const signalBatchSchema = z.strictObject({
 
 /** Body of `POST /v1/prompts` (P-06). */
 export const promptRequestSchema = z.strictObject({
-  ruleId: z.uuid(),
+  /** A rule's id, or `default` for the built-in rule. */
+  ruleId: z.union([z.uuid(), z.literal('default')]),
   kind: z.enum(FRICTION_KINDS),
   url: signalUrl,
   anonymousId: z.string().min(8).max(64),
