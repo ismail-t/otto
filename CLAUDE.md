@@ -64,10 +64,11 @@ Node 24 (`nvm use`), pnpm 10. Run from the repo root.
 - `pnpm dev`: dashboard and ingest API on http://localhost:3000 (`/v1/*`)
 - `pnpm smoke:ingest`: real HTTP checks against a running server (`SMOKE_URL` to point elsewhere). Writes rows marked `[smoke test]`
 - `pnpm --filter @otto/widget build`: build the widget and enforce the bundle budgets (fails if over)
-- `pnpm e2e`: build the widget, then run Playwright against `apps/playground` with an in-memory API (no Neon, no R2). First time: `pnpm --filter @otto/playground exec playwright install chromium`
+- `pnpm e2e`: build the widget, then run Playwright against `apps/playground` with an in-memory API, and against the dashboard on an in-memory Postgres (`apps/dashboard/e2e/db-server.ts`), with fake AI and local files (no Neon, no R2, no cost). First time: `pnpm --filter @otto/playground exec playwright install chromium`
+- `pnpm dev` dashboard sign-in: enter an `AUTH_ALLOWED_EMAIL_DOMAINS` address; until Resend (M8), the sign-in link is printed in the dashboard's terminal
 - `pnpm dev` also starts the playground on http://localhost:5173, a sample host app loading the widget from the dashboard on :3000
 - `pnpm dev` also starts the Inngest dev server (http://localhost:8288), which runs the AI pipeline served at `/api/inngest`. Needs `INNGEST_DEV=1`
-- `pnpm eval`: run the 200 labelled reports in `packages/ai/eval/cases.jsonl` through the real models and fail below the quality bars (costs a few dollars; needs `ANTHROPIC_API_KEY` and `EMBEDDINGS_API_KEY`). `pnpm eval -- --fake` checks the harness for free
+- `pnpm eval` (also a manual GitHub Action, never automatic): run the 200 labelled reports in `packages/ai/eval/cases.jsonl` through the real models and fail below the quality bars (costs a few dollars; needs `ANTHROPIC_API_KEY` and `EMBEDDINGS_API_KEY`). `pnpm eval -- --fake` checks the harness for free
 
 Database tests run on PGlite (in-process Postgres with pgvector), so they need no database or Docker.
 
@@ -78,7 +79,9 @@ Database tests run on PGlite (in-process Postgres with pgvector), so they need n
 - Query workspace-scoped tables with `inWorkspace(table, workspaceId, ...)` from `@otto/db`. Child tables reference parents through `(workspace_id, parent_id)` foreign keys; keep that pattern for new tables (a test enforces it).
 - Enum-like columns are `text` with a CHECK constraint built from the constants in `@otto/types`. Add values there, then `pnpm db:generate`.
 - Store storage object keys, never signed URLs.
-- `rate_limits` is the one approved table without `workspace_id` (infrastructure, no tenant data). Any other exception needs approval.
+- Approved tables without `workspace_id`: `workspaces`, `users`, the Better Auth tables (`auth_sessions`, `auth_accounts`, `auth_verifications`) and `rate_limits`. Any other exception needs approval.
+- Dashboard access: every signed-in user with an allowed email domain sees every workspace (no per-workspace roles yet). Pages and server actions start with `requireUser()`; data code lives in `apps/dashboard/src/server` and takes `(db, workspaceId, ...)`, unit-tested on PGlite.
+- Without R2, development stores files on disk (`@otto/storage/local`), served with signed URLs at `/api/files`. Never in production.
 - Ingest API code lives in `packages/ingest` (Hono), mounted by `apps/dashboard/src/app/v1/[[...route]]/route.ts`. Test it with `app.request()`, not a server.
 - PII redaction lives in `packages/redact`. Ingest redacts before storing; the worker must redact again before any model call.
 - The worker (`apps/worker`) never sends the reporter's name, email or traits to a model, only the account's plan. Inngest event data and step results hold IDs, scores and codes only (Inngest stores them outside the EU).

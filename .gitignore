@@ -12,6 +12,7 @@ dist/
 build/
 out/
 .next/
+.next-e2e/
 .vercel/
 *.tsbuildinfo
 
@@ -52,3 +53,6 @@ apps/dashboard/public/w/
 
 # AI eval output
 packages/ai/eval/results/
+
+# Local file storage for development (screenshots without R2)
+.data/

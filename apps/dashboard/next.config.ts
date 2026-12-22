@@ -2,8 +2,20 @@ import type { NextConfig } from 'next';
 
 const config: NextConfig = {
   // Internal packages ship TypeScript source; Next compiles them.
-  transpilePackages: ['@otto/db', '@otto/ingest', '@otto/redact', '@otto/storage', '@otto/types'],
+  transpilePackages: [
+    '@otto/ai',
+    '@otto/db',
+    '@otto/ingest',
+    '@otto/redact',
+    '@otto/storage',
+    '@otto/types',
+    '@otto/worker',
+  ],
   poweredByHeader: false,
+  // Keep Next's dev-only button clear of the sidebar's Sign out.
+  devIndicators: { position: 'bottom-right' },
+  // The end-to-end tests build into their own folder, so they can run beside `pnpm dev`.
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   // Don't generate AGENTS.md: project rules for agents live in the root CLAUDE.md.
   agentRules: false,
   experimental: { agentUpgrade: false },
