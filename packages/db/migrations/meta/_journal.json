@@ -50,6 +50,13 @@
       "when": 1797930035331,
       "tag": "0006_followup_task",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797931082213,
+      "tag": "0007_friction_days",
+      "breakpoints": true
     }
   ]
 }

@@ -41,7 +41,7 @@ Start each milestone by proposing a short plan and listing questions. Wait for a
 - Reference requirement IDs in commit messages and PR titles (for example `feat(widget): console capture [C-05]`).
 - The widget must never throw into the host page. Wrap every entry point and listener; report our own errors to our own logging.
 - Never capture typed input values, password fields, elements marked `data-private`, or request/response bodies. Add or update a test whenever capture code changes.
-- Widget budgets, enforced in CI: loader < 5 KB gzipped, full widget < 30 KB gzipped (lazy-loaded), < 50 ms main-thread time on load.
+- Widget budgets, enforced in CI: loader < 5 KB gzipped, full widget < 30 KB gzipped (lazy-loaded), friction watcher < 4 KB gzipped (lazy, prompts on only), < 50 ms main-thread time on load.
 - All AI calls go through `packages/ai`: schema-validated output (zod), one retry then fall back, logged with redacted input, per-workspace token budget. Models never see unredacted PII.
 - The AI must not invent reproduction steps: steps must cite actions from the trail or words from the report.
 - All Linear calls go through `packages/linear`, behind a rate-limited queue with retries. Verify every webhook signature.
@@ -94,5 +94,7 @@ Database tests run on PGlite (in-process Postgres with pgvector), so they need n
 - Every Linear object Otto creates gets an ID from `linearIdFor(kind, submissionId)`, so a retried send never makes a second issue, comment or customer request.
 - Linear tokens are encrypted (`encryptSecret`, `ENCRYPTION_KEY`) and never leave the server. Issue text never includes the reporter's email. Linear issue text is redacted before it is embedded.
 - Only reports created after a workspace connected Linear are sent automatically; older ones have a "Send to Linear" button. Merges become Customer Requests, or comments when the Linear plan has none (`linear_connections.customer_requests`).
+- Proactive prompts are off by default per project and show only with an active rule. The watcher (`apps/widget/src/watch`) loads 3 s after the page, only when `/v1/config` has `prompts`; it detects P-01 signals from the loader's buffers plus its own click listener, never imports the panel, and asks the UI to show the toast through `core.ui()`. Limits are checked in the browser and again by `POST /v1/prompts`, which records the `prompt_events` row; the server's check is the one that counts.
+- Friction signals are stored per day as host and path with ID-like segments replaced (`hotspotUrl`); never store queries.
 - Dashboard background work goes through `getRuntime().jobs` (Inngest events). `OTTO_RUN_JOBS_INLINE=1` runs it inside the request, for e2e only.
 - Queries the e2e database answers over its socket must not return `vector` columns (the socket stalls); select the columns you need.

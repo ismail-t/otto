@@ -11,7 +11,7 @@
  */
 import { createOtto } from './core/otto';
 import { report } from './core/safe';
-import type { OttoApi, UiModule } from './core/types';
+import type { OttoApi, UiModule, WatchModule } from './core/types';
 
 type Queued = [keyof OttoApi, unknown[]];
 type Stub = { q?: Queued[] };
@@ -27,6 +27,8 @@ type Stub = { q?: Queued[] };
     const otto = createOtto({
       defaultApiUrl: new URL(src).origin,
       loadUi: () => import(/* @vite-ignore */ new URL('ui.js', src).href) as Promise<UiModule>,
+      loadWatch: () =>
+        import(/* @vite-ignore */ new URL('watch.js', src).href) as Promise<WatchModule>,
     });
     const queue = (existing as Stub | undefined)?.q ?? [];
     w.Otto = otto;

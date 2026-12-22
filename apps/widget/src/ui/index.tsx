@@ -36,7 +36,7 @@ export function mount(core: Core): UiController {
   const container = doc.createElement('div');
   core.root.append(style, container);
 
-  const bridge: Bridge = { open() {}, close() {}, toggle() {} };
+  const bridge: Bridge = { open() {}, close() {}, toggle() {}, prompt: () => false };
   render(
     <Boundary core={core}>
       <App core={core} bridge={bridge} />
@@ -55,5 +55,13 @@ export function mount(core: Core): UiController {
     open: (options) => call('ui.open', () => bridge.open(options)),
     close: () => call('ui.close', () => bridge.close()),
     toggle: () => call('ui.toggle', () => bridge.toggle()),
+    prompt: (toast) => {
+      try {
+        return bridge.prompt(toast);
+      } catch (err) {
+        core.report('ui.prompt', err);
+        return false;
+      }
+    },
   };
 }

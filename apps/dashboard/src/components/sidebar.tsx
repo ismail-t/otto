@@ -1,6 +1,6 @@
 'use client';
 
-import { Inbox, LogOut, Settings, SquareCode } from 'lucide-react';
+import { Activity, Inbox, LogOut, Settings, SquareCode } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { signOut } from '@/app/actions';
@@ -23,6 +23,12 @@ export function Sidebar({ workspace, workspaces, user }: Props) {
       label: 'Inbox',
       icon: Inbox,
       active: pathname === base || pathname.startsWith(`${base}/reports`),
+    },
+    {
+      href: `${base}/struggles`,
+      label: 'Where people struggle',
+      icon: Activity,
+      active: pathname.startsWith(`${base}/struggles`),
     },
     {
       href: `${base}/projects`,

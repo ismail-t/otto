@@ -3,9 +3,11 @@ import {
   evidence,
   generateRef,
   hostAccounts,
+  inWorkspace,
   PG_FOREIGN_KEY_VIOLATION,
   PG_UNIQUE_VIOLATION,
   pgErrorInfo,
+  promptEvents,
   reporters,
   submissionEvents,
   submissions,
@@ -191,6 +193,16 @@ async function insertSubmission(
       env: p.evidence.env,
       context: p.evidence.context,
     });
+
+    if (p.promptEventId) {
+      // P-06: feedback sent from a prompt answers it.
+      await tx
+        .update(promptEvents)
+        .set({ outcome: 'answered', outcomeAt: now, updatedAt: now })
+        .where(
+          inWorkspace(promptEvents, project.workspaceId, eq(promptEvents.id, p.promptEventId)),
+        );
+    }
 
     await tx.insert(submissionEvents).values({
       workspaceId: project.workspaceId,

@@ -13,6 +13,8 @@ export interface IngestConfig {
   followupTimeoutMs: number;
   /** Widget error reports per minute per client IP. */
   widgetErrorIpRateLimitPerMinute: number;
+  /** P-01 signal batches and P-06 prompt checks per minute per client IP. */
+  promptIpRateLimitPerMinute: number;
   maxBodyBytes: number;
   /** Secret for hashing client IPs; raw IPs are never stored. */
   ipHashSecret: string;
@@ -40,6 +42,7 @@ export function readIngestConfig(env: Record<string, string | undefined>): Inges
     followupProjectRateLimitPerMinute: int(env.INGEST_FOLLOWUP_RATE_LIMIT_PER_MINUTE, 30),
     followupTimeoutMs: int(env.INGEST_FOLLOWUP_TIMEOUT_MS, 3_500),
     widgetErrorIpRateLimitPerMinute: int(env.INGEST_WIDGET_ERROR_IP_RATE_LIMIT_PER_MINUTE, 20),
+    promptIpRateLimitPerMinute: int(env.INGEST_PROMPT_IP_RATE_LIMIT_PER_MINUTE, 30),
     maxBodyBytes: int(env.INGEST_MAX_BODY_BYTES, 256 * 1024),
     ipHashSecret: ipHashSecret || 'otto-dev-only-ip-hash-secret',
     trustProxyHeaders: (env.TRUST_PROXY_HEADERS ?? 'true') !== 'false',

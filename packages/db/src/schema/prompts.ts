@@ -9,6 +9,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -85,7 +86,8 @@ export const promptEvents = pgTable(
 
 /**
  * Friction hotspots by page and element, logged even when no prompt shows.
- * One row per (project, kind, url, selector), upserted with a running count.
+ * One row per (project, kind, url, selector, day), upserted with a running
+ * count, so the dashboard can look at the last 7 or 30 days.
  */
 export const frictionSignals = pgTable(
   'friction_signals',
@@ -98,13 +100,16 @@ export const frictionSignals = pgTable(
     url: text('url').notNull(),
     /** Empty string when the signal is not tied to an element. */
     selector: text('selector').notNull().default(''),
+    /** UTC day the signals were seen. */
+    day: date('day').notNull().default(sql`current_date`),
     count: integer('count').notNull().default(1),
     firstSeenAt: tstz('first_seen_at').notNull().defaultNow(),
     lastSeenAt: tstz('last_seen_at').notNull().defaultNow(),
     ...timestamps(),
   },
   (t) => [
-    unique('friction_signals_key_unique').on(t.projectId, t.kind, t.url, t.selector),
+    unique('friction_signals_key_unique').on(t.projectId, t.kind, t.url, t.selector, t.day),
+    index('friction_signals_project_day_idx').on(t.projectId, t.day),
     sameWorkspaceFk('friction_signals_project_fk', t.workspaceId, t.projectId, projects).onDelete(
       'cascade',
     ),

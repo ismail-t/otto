@@ -2,6 +2,7 @@
  * Bundle budgets, enforced in CI (CLAUDE.md, PRD non-functional requirements):
  *   loader.js                          < 5 KB gzipped
  *   ui.js and everything it imports     < 30 KB gzipped (lazy-loaded)
+ *   watch.js (friction watcher)          < 4 KB gzipped (lazy, prompts on only)
  * Chunks loaded with a dynamic import (the screenshot library) are reported
  * but not counted: they load only when used.
  */
@@ -46,6 +47,7 @@ const lazy = [...dynamicChunks(uiFiles)];
 const rows: [string, number, number | null][] = [
   ['loader.js', loader, 5 * KB],
   [`ui.js (+${uiFiles.size - 1} static chunks)`, ui, 30 * KB],
+  ['watch.js', gz(join(dist, 'watch.js')), 4 * KB],
   ...lazy.map((f): [string, number, null] => [
     `${f.slice(dist.length + 1)} (on demand)`,
     gz(f),

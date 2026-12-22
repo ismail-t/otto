@@ -16,11 +16,16 @@ import {
   FOLLOWUP_LIMITS,
   type Followup,
   type FollowupRequest,
+  FRICTION_KINDS,
   type IdentifyAccount,
   type IdentifyUser,
   MAX_SCREENSHOT_BYTES,
   type NetworkEntry,
+  PROMPT_LIMITS,
+  type PromptOutcomeReport,
+  type PromptRequest,
   type ReproStep,
+  type SignalBatch,
   SUBMISSION_SOURCES,
   type TrailAction,
   UPLOAD_CONTENT_TYPES,
@@ -215,3 +220,34 @@ export const widgetErrorReportSchema = z.strictObject({
 export type SubmissionPayload = z.infer<typeof submissionPayloadSchema>;
 export type SubmissionPayloadInput = z.input<typeof submissionPayloadSchema>;
 export type Evidence = z.infer<typeof evidenceSchema>;
+
+const signalUrl = z.string().min(1).max(2000);
+
+/** Body of `POST /v1/signals` (P-01 hotspots). */
+export const signalBatchSchema = z.strictObject({
+  signals: z
+    .array(
+      z.strictObject({
+        kind: z.enum(FRICTION_KINDS),
+        url: signalUrl,
+        selector: z.string().max(500).optional(),
+      }),
+    )
+    .min(1)
+    .max(PROMPT_LIMITS.signalsPerBatch),
+}) satisfies z.ZodType<SignalBatch, unknown>;
+
+/** Body of `POST /v1/prompts` (P-06). */
+export const promptRequestSchema = z.strictObject({
+  ruleId: z.uuid(),
+  kind: z.enum(FRICTION_KINDS),
+  url: signalUrl,
+  anonymousId: z.string().min(8).max(64),
+  userId: z.string().min(1).max(200).optional(),
+}) satisfies z.ZodType<PromptRequest, unknown>;
+
+/** Body of `POST /v1/prompts/{eventId}/outcome`. */
+export const promptOutcomeSchema = z.strictObject({
+  anonymousId: z.string().min(8).max(64),
+  outcome: z.enum(['dismissed', 'muted']),
+}) satisfies z.ZodType<PromptOutcomeReport, unknown>;
