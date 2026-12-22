@@ -7,15 +7,22 @@ import { Button } from '@/components/ui/button';
 export function CopySnippet({ snippet }: { snippet: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="mt-3 flex items-start gap-2 rounded-lg bg-ink p-3 text-on-ink">
-      <pre className="min-w-0 flex-1 overflow-x-auto py-1 font-mono text-xs whitespace-pre-wrap break-all">
-        <code>{snippet}</code>
-      </pre>
+    <div className="mt-3 flex items-start gap-2 rounded-lg border border-line bg-tint p-3">
+      {/* Scrolls sideways on narrow screens, so keyboard users can reach it too (WCAG 2.1.1). */}
+      <section
+        aria-label="Install code"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be focusable.
+        tabIndex={0}
+        className="min-w-0 flex-1 overflow-x-auto rounded-sm py-1"
+      >
+        <pre className="font-mono text-xs whitespace-pre">
+          <code>{snippet}</code>
+        </pre>
+      </section>
       <Button
         type="button"
         size="sm"
-        variant="ghost"
-        className="text-on-ink hover:bg-white/10"
+        variant="secondary"
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(snippet);

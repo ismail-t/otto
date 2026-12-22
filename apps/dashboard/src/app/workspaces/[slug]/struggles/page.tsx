@@ -40,9 +40,10 @@ export default async function StrugglesPage({
   const prompted = stats.filter((s) => s.shown > 0);
 
   return (
-    <div className="mx-auto max-w-[1100px] px-4 py-6 md:px-8 md:py-8">
+    <div className="mx-auto max-w-[1200px] px-4 py-6 md:px-8 md:py-8">
       <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
+          <p className="text-sm text-muted">{workspace.name}</p>
           <h1 className="text-xl font-strong">Where people struggle</h1>
           <p className="mt-1 max-w-[640px] text-muted">
             Pages and buttons where people rage-click, hit the same error, or see an action fail.

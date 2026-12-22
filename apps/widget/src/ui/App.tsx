@@ -18,7 +18,7 @@ import { AlertIcon, CloseIcon, Mark, PinnedIcon, TargetIcon } from './icons';
 import { startPicking } from './picker';
 import { takeScreenshot } from './screenshot';
 import { createStrings, joinList, plural, type StringKey, type Strings } from './strings';
-import { accentTokens, PALETTE, resolveMode } from './theme';
+import { accentTokens, PALETTE } from './theme';
 
 export interface Bridge {
   open(options?: OpenOptions): void;
@@ -113,11 +113,9 @@ function detailLines(t: Strings, ev: Evidence, pinned: Pinned | null, shot: bool
 export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
   const t = useMemo(() => createStrings(core.config.branding.strings), [core]);
   const project = core.config.projectName;
-  const prefersDark = useMedia('(prefers-color-scheme: dark)');
   const mobile = useMedia('(max-width: 639px)');
-  const mode = resolveMode(core.config.branding.theme, prefersDark);
-  const accent = accentTokens(core.config.branding.brandColor, mode);
-  const p = PALETTE[mode];
+  const accent = accentTokens(core.config.branding.brandColor);
+  const p = PALETTE;
   const launcherShown = core.launcher() !== null;
 
   const [open, setOpen] = useState(false);
@@ -546,7 +544,7 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
   const showPanel = open && step !== 'picking';
 
   return (
-    <div class="otto" data-theme={mode} style={vars}>
+    <div class="otto" style={vars}>
       <div role="status" class="o-sr">
         {toast ? `${toast.prompt.question} ${t('promptHint')}` : ''}
       </div>
@@ -622,16 +620,16 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
               : `${side} w-[368px] max-h-[calc(100vh-112px)] rounded-xl ${launcherShown ? 'bottom-[76px]' : 'bottom-6'}`
           }`}
         >
-          <header class="flex shrink-0 items-center gap-2.5 bg-ink py-2.5 pr-2.5 pl-4 text-on-ink">
+          <header class="flex shrink-0 items-center gap-2.5 border-b border-line bg-panel py-2.5 pr-2.5 pl-4 text-fg">
             <Mark />
-            <span class="min-w-0 flex-1 truncate text-sm text-on-ink-muted">
+            <span class="min-w-0 flex-1 truncate text-sm text-muted">
               {project ? t('headerFor', { project }) : ''}
             </span>
             <button
               type="button"
               onClick={act('ui.close', closePanel)}
               aria-label={t('close')}
-              class={`grid place-items-center rounded-md text-on-ink hover:bg-white/10 ${mobile ? 'size-11' : 'size-8'}`}
+              class={`grid place-items-center rounded-md text-muted hover:bg-tint hover:text-fg ${mobile ? 'size-11' : 'size-8'}`}
             >
               <CloseIcon size={mobile ? 18 : 16} />
             </button>
@@ -894,19 +892,19 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
               </span>
             </div>
           )}
-          <div class="o-pickbar fixed inset-x-0 bottom-7 z-[2147483002] mx-auto flex w-fit max-w-[calc(100vw-32px)] items-center gap-3.5 rounded-xl bg-ink py-2.5 pr-2.5 pl-4 text-on-ink">
+          <div class="o-pickbar fixed inset-x-0 bottom-7 z-[2147483002] mx-auto flex w-fit max-w-[calc(100vw-32px)] items-center gap-3.5 rounded-xl border border-line bg-panel py-2.5 pr-2.5 pl-4 text-fg">
             <TargetIcon />
             <div role="status" class="text-sm">
               <p>{t('pickHint')}</p>
-              <p class="text-on-ink-muted">{t('pickKeys')}</p>
+              <p class="text-muted">{t('pickKeys')}</p>
             </div>
             <button
               ref={pickCancel}
               type="button"
               onClick={cancelPick}
-              class="shrink-0 rounded-md border border-ink-line px-2.5 py-1.5 text-sm"
+              class="shrink-0 rounded-md border border-field-line px-2.5 py-1.5 text-sm hover:bg-tint"
             >
-              {t('cancel')} <span class="text-on-ink-muted">Esc</span>
+              {t('cancel')} <span class="text-muted">Esc</span>
             </button>
           </div>
         </>

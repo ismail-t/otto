@@ -4,15 +4,10 @@
  * Otto dashboard theme. Colours and type follow docs/DESIGN.md (the widget's
  * tokens), so the dashboard and the widget read as one product. shadcn/ui
  * names (background, foreground, primary …) map onto Otto's tokens.
+ * Light only: there is no dark mode.
  */
 
-@custom-variant dark (@media (prefers-color-scheme: dark));
-
 :root {
-  --ink: #0d1a16;
-  --ink-line: #2b3d36;
-  --on-ink: #edf3f0;
-  --on-ink-muted: #a3b6ae;
   --panel: #ffffff;
   --canvas: #f6f8f7;
   --fg: #16201c;
@@ -34,32 +29,7 @@
   --focus: #17785a;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --panel: #131b18;
-    --canvas: #0f1613;
-    --fg: #e7edea;
-    --muted: #9aaba4;
-    --line: #25322d;
-    --tint: #1a2420;
-    --field: #0f1613;
-    --field-line: #62756e;
-    --accent-text: #5fc29f;
-    --accent-tint: #15302a;
-    --err-bg: #2a1614;
-    --err-line: #8c4037;
-    --err-fg: #f3c7bf;
-    --warn-bg: #2a2412;
-    --warn-fg: #f0d68a;
-    --focus: #5fc29f;
-  }
-}
-
 @theme inline {
-  --color-ink: var(--ink);
-  --color-ink-line: var(--ink-line);
-  --color-on-ink: var(--on-ink);
-  --color-on-ink-muted: var(--on-ink-muted);
   --color-panel: var(--panel);
   --color-canvas: var(--canvas);
   --color-fg: var(--fg);
@@ -112,9 +82,23 @@
   --radius-xl: 16px;
 }
 
+@layer components {
+  /*
+   * Native selects (accessible, keyboard-friendly) with our own chevron: the
+   * browser's arrow sits against the right edge and differs per browser.
+   */
+  .select-chevron {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2356635e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 16px;
+  }
+}
+
 @layer base {
   html {
-    color-scheme: light dark;
+    color-scheme: light;
   }
   body {
     background: var(--canvas);

@@ -319,7 +319,7 @@ export interface ApiError {
 
 /** Response to `GET /v1/config`: what the widget needs to render and capture. */
 export interface WidgetConfig {
-  branding: Pick<Branding, 'brandColor' | 'theme' | 'launcher' | 'strings'>;
+  branding: Pick<Branding, 'brandColor' | 'launcher' | 'strings'>;
   /** Project privacy masks, added to the built-in ones (inputs, passwords, `data-private`). */
   maskSelectors: string[];
   screenshots: boolean;
@@ -546,7 +546,6 @@ export interface Branding {
   displayName?: string;
   brandColor?: string;
   logoKey?: string;
-  theme?: 'light' | 'dark' | 'auto';
   launcher?: {
     position?: 'bottom-right' | 'bottom-left';
     label?: string;

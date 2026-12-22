@@ -14,7 +14,13 @@ export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
 
 /** A native select: accessible and keyboard-friendly out of the box. */
 export function Select({ className, ...props }: ComponentProps<'select'>) {
-  return <select className={cn(field, 'w-auto pr-8', className)} {...props} />;
+  // pr-9 last: room for the chevron whatever padding the caller sets.
+  return (
+    <select
+      className={cn(field, 'select-chevron w-auto cursor-pointer', className, 'pr-9')}
+      {...props}
+    />
+  );
 }
 
 export function Label({ className, ...props }: ComponentProps<'label'>) {

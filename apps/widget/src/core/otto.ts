@@ -128,14 +128,13 @@ export function createOtto(opts: CreateOttoOptions): OttoApi {
   const core = (): Core => {
     if (!shell || !options) throw new Error('Otto is not initialised');
     const s = shell;
-    const theme = options.theme ?? config.branding.theme;
     return {
       version: VERSION,
       root: s.root,
       host: s.host,
       apiUrl,
       projectKey: options.projectKey,
-      config: { ...config, branding: { ...config.branding, ...(theme ? { theme } : {}) } },
+      config,
       maskSelector,
       consent: () => consent,
       snapshot: () => capture?.snapshot() ?? { console: [], network: [], trail: [] },

@@ -3,8 +3,8 @@
  * button shows without loading the UI; the panel arrives on first open.
  */
 
-export const INK = '#0D1A16';
-export const ON_INK = '#EDF3F0';
+/** Light only (no dark mode): a white pill with Otto's text colour. */
+const FG = '#16201C';
 
 /** The "otto" wordmark: two rings and two hand-drawn t's. */
 export const MARK_PATH =
@@ -14,12 +14,12 @@ export const MARK_PATH =
 // declarations beat the page's, so host CSS such as `* { font-size: 20px
 // !important }` cannot reach in. Only the font family is inherited, on purpose.
 const CSS = `:host{all:initial!important;font-family:inherit!important}
-.l{position:fixed;z-index:2147483000;bottom:24px;right:24px;display:flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 14px;border:0;border-radius:99px;background:${INK};color:${ON_INK};font-weight:600;font-size:14px;line-height:1;font-family:inherit;cursor:pointer;box-shadow:0 6px 16px #0d1a1638}
-.l:hover{background:#18291F}
-.l:focus-visible{outline:0;box-shadow:0 0 0 2px #fff,0 0 0 4px ${INK}}
+.l{position:fixed;z-index:2147483000;bottom:24px;right:24px;display:flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 14px;border:1px solid #D5DCD8;border-radius:99px;background:#fff;color:${FG};font-weight:600;font-size:14px;line-height:1;font-family:inherit;cursor:pointer;box-shadow:0 6px 16px #0a16121f,0 1px 3px #0a161214}
+.l:hover{background:#F2F5F3}
+.l:focus-visible{outline:0;box-shadow:0 0 0 2px #fff,0 0 0 4px ${FG}}
 .l[data-pos=left]{right:auto;left:24px}
 .l svg{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
-.l i{width:1px;height:14px;background:#2B3D36}
+.l i{width:1px;height:14px;background:#D5DCD8}
 @media (max-width:639px){.l{bottom:16px;right:16px}.l[data-pos=left]{left:16px}}
 @media print{.l{display:none}}`;
 

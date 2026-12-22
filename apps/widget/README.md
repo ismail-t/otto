@@ -46,7 +46,7 @@ Otto.setConsent(true);
 Otto.track('report_exported'); // Accepted now; drives proactive prompts from milestone 7.
 ```
 
-Without the script tag, call `Otto.init({ projectKey, apiUrl, release, consent, launcher, theme, user, account })`. The npm entry (`import { Otto } from '@otto/widget'`) works the same way; React and Vue wrappers come in milestone 8.
+Without the script tag, call `Otto.init({ projectKey, apiUrl, release, consent, launcher, user, account })`. The npm entry (`import { Otto } from '@otto/widget'`) works the same way; React and Vue wrappers come in milestone 8.
 
 ## What it captures
 

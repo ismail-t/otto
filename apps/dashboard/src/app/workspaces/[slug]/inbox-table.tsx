@@ -91,7 +91,7 @@ export function InboxTable({
             if (el) el.indeterminate = selected.size > 0 && !all;
           }}
           onChange={() => setSelected(all ? new Set() : new Set(rows.map((r) => r.id)))}
-          className="size-4 accent-accent"
+          className="size-4 shrink-0 accent-accent"
           disabled={rows.length === 0}
         />
         {selected.size > 0 ? (
@@ -116,7 +116,7 @@ export function InboxTable({
         )}
       </div>
 
-      <table className="w-full table-fixed border-collapse text-left">
+      <table className="w-full table-auto border-collapse text-left md:table-fixed">
         <caption className="sr-only">Feedback</caption>
         <thead className="sr-only md:not-sr-only">
           <tr className="border-b border-line text-xs font-semibold text-muted">
@@ -132,7 +132,7 @@ export function InboxTable({
             <th scope="col" className="hidden w-40 py-2 pr-4 xl:table-cell">
               Account
             </th>
-            <th scope="col" className="w-36 py-2 pr-4">
+            <th scope="col" className="w-28 py-2 pr-4 md:w-36">
               Status
             </th>
             <th scope="col" className="hidden w-24 py-2 pr-4 text-right md:table-cell">
@@ -149,7 +149,7 @@ export function InboxTable({
                 selected.has(r.id) && 'bg-accent-tint hover:bg-accent-tint',
               )}
             >
-              <td className="px-4 py-3">
+              <td className="w-11 px-4 py-3">
                 <input
                   type="checkbox"
                   aria-label={`Select ${r.ref}`}
@@ -158,7 +158,7 @@ export function InboxTable({
                   className="mt-0.5 size-4 accent-accent"
                 />
               </td>
-              <td className="min-w-0 py-3 pr-4">
+              <td className="w-full max-w-0 py-3 pr-4 md:w-auto md:max-w-none">
                 <Link
                   href={`/workspaces/${slug}/reports/${r.ref}`}
                   className="block truncate font-semibold text-fg hover:underline"
@@ -213,7 +213,7 @@ export function InboxTable({
                   <span className="text-muted">Anonymous</span>
                 )}
               </td>
-              <td className="py-3 pr-4">
+              <td className="w-28 py-3 pr-4 md:w-36">
                 <div className="flex flex-col items-start gap-1">
                   <Badge tone={STATUS_TONES[r.status]}>{STATUS_LABELS[r.status]}</Badge>
                   {r.linearIdentifier && (
