@@ -49,6 +49,7 @@ A unit test checks every palette pair, and Otto green as a fill, as text and as 
   - One line, "Also sends …", with "See what's sent" to open the full list and the "never" promise.
   - Send.
   - No type buttons (the AI works it out; the site can still pass `Otto.open({ type })`) and no email field (Otto never writes back to the person).
+- **Next to what it's about.** On desktop, once an element is pinned ("Point at it", or a prompt about an element), the panel moves next to it like a comment on the page and the element gets an Otto-green outline: below it if there's room, else above, else beside it, kept 16 px inside the screen. It follows the element when the page scrolls and goes back to its corner when the element is unpinned or scrolled away. Phones keep the bottom sheet.
 - **Sent.** "Sent. Thanks for telling us." with the reference. It closes itself after 6 s, unless the pointer is over the panel or the person has used the keyboard there; no Done button.
 - **Your feedback.** What this person sent from this browser: their words, the reference and when. Stored in the browser only (20 items, 180 days), separately for each signed-in user. No status: Otto never says when something is fixed.
 - **States.** Compose, field error, picking, sending, sent, your feedback, send error (words kept, "Try again"), API unreachable (works with defaults). Every control has hover and focus-visible states.
