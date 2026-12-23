@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { latest, message, openPanel, panel, ready, sendButton } from './helpers';
 
-test('under 640 px the panel is a bottom sheet (W-08)', async ({ page, request }) => {
+test('under 640 px the panel is a bottom sheet (W-08)', async ({ page, request, browserName }) => {
   await page.goto('/');
   await ready(page);
   await openPanel(page);
@@ -23,7 +23,8 @@ test('under 640 px the panel is a bottom sheet (W-08)', async ({ page, request }
   await message(page).fill('Table scrolls sideways on my phone.');
   await sendButton(page).click();
   await expect(panel(page).getByRole('heading', { name: /Sent/ })).toBeVisible();
-  expect((await latest(request)).evidence.env).toMatchObject({ os: 'Android' });
+  const os = browserName === 'webkit' ? 'iOS' : 'Android';
+  expect((await latest(request)).evidence.env).toMatchObject({ os });
 
   await panel(page).getByRole('button', { name: 'Close' }).click();
   await expect(panel(page)).toBeHidden();
