@@ -6,6 +6,7 @@ const SECRETS = ['jane.private@example.com', 'hunter2-secret', 'my private notes
 test('report a bug with context, a screenshot and a pinned element (C-01, C-03 to C-07, N-03)', async ({
   page,
   request,
+  browserName,
 }) => {
   const errors = widgetErrors(page);
   await page.goto('/settings');
@@ -19,7 +20,10 @@ test('report a bug with context, a screenshot and a pinned element (C-01, C-03 t
 
   await page.getByRole('link', { name: 'Reports' }).click();
   await page.locator('#crash').click(); // Uncaught TypeError in the host app.
-  await page.locator('#export').click(); // 500 plus console.error.
+  // 500 plus console.error. Wait for it: Otto takes its snapshot when the panel opens.
+  const failed = page.waitForResponse('**/api/export**');
+  await page.locator('#export').click();
+  await failed;
   await expect(page.locator('#export-count')).toHaveText('Exports started: 1');
 
   await openPanel(page);
@@ -77,7 +81,8 @@ test('report a bug with context, a screenshot and a pinned element (C-01, C-03 t
   );
   const kinds = stored.evidence.trail.map((a) => a.kind);
   expect(kinds).toEqual(expect.arrayContaining(['form_submit', 'route_change', 'click']));
-  expect(stored.evidence.env).toMatchObject({ appVersion: 'playground-1.4.2', browser: 'Chrome' });
+  const browser = { chromium: 'Chrome', firefox: 'Firefox', webkit: 'Safari' }[browserName];
+  expect(stored.evidence.env).toMatchObject({ appVersion: 'playground-1.4.2', browser });
   expect(stored.screenshot?.type).toBe('image/jpeg');
   expect(stored.screenshot?.bytes).toBeGreaterThan(1000);
   expect(stored.reporter?.email).toBeNull();

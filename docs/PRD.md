@@ -60,9 +60,8 @@ The product succeeds when a team can install it in under 10 minutes and their Li
 | Duplicate detection precision | ≥ 90% | Merges later split by a human |
 | Proactive prompt response rate | ≥ 8% | Responses ÷ prompts shown |
 | Proactive prompt dismiss-and-mute rate | < 2% | “Don’t ask again” ÷ prompts shown |
-| Users told their issue was resolved | ≥ 90% of linked issues moved to Done | Notification log |
 | Widget script size | < 30 KB gzipped (initial load) | Bundle report in CI |
-| Effect on host page | < 50 ms main-thread time on load | Lighthouse in CI |
+| Effect on host page | < 50 ms main-thread time on load | Browser test in CI: a bare page with and without Otto, CPU slowed 4× (`host-performance.spec.ts`) |
 
 ## Users and personas
 
@@ -299,7 +298,7 @@ The widget runs on other people’s production sites, so performance, privacy an
 | API latency | Submission accepted < 300 ms p95; AI draft ready < 20 s p95 |
 | Availability | 99.9% for the ingest API; ingest stays up if AI providers or Linear are down (queue and retry) |
 | Privacy by default | Inputs, password fields and any element with `data-private` are masked in screenshots and never captured in the trail; request bodies off; query values scrubbed |
-| Consent | `init({ consent: false })` mode captures nothing until the host grants consent; proactive prompts can be turned off per region |
+| Consent | `init({ consent: false })` mode captures nothing until the host grants consent (and no proactive prompts until then). Prompts are otherwise always on (decided 2026-12-23) |
 | Compliance | Designed for GDPR and South Africa’s POPIA: data processing agreement, data export and deletion per reporter, configurable retention (default 12 months), EU data region option |
 | Security | Public project key only allows submit; domain allowlist checked by origin; rate limits per IP and per project; signed upload URLs; tokens encrypted at rest; row-level tenant isolation; webhook signatures verified |
 | Accessibility | Widget and dashboard meet WCAG 2.2 AA |

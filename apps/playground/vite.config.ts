@@ -47,6 +47,6 @@ function ottoSnippet(): Plugin {
 export default defineConfig({
   plugins: [react(), hostApi(), ottoSnippet()],
   build: {
-    rollupOptions: { input: { index: 'index.html', consent: 'consent.html' } },
+    rollupOptions: { input: { index: 'index.html', consent: 'consent.html', perf: 'perf.html' } },
   },
 });

@@ -68,7 +68,7 @@ jobs:
         run: pnpm --filter @otto/widget build
 
       - name: Install Chromium
-        run: pnpm --filter @otto/playground exec playwright install --with-deps chromium
+        run: pnpm --filter @otto/playground exec playwright install --with-deps chromium firefox webkit
 
       - name: Playwright (widget on the playground)
         run: pnpm --filter @otto/playground e2e
