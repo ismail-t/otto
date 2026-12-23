@@ -5,7 +5,7 @@
  * /api/inngest; ingest starts them with `sendSubmissionCreated`.
  */
 export { consoleLogger, inlineStep, type Logger, type Step, type WorkerDeps } from './deps';
-export { draftFollowups, draftReport } from './followup';
+export { checkDraft, type DraftCheck, draftReport, findKnownIssue } from './followup';
 export { type FrictionResult, reportFriction } from './friction';
 export {
   createFunctions,

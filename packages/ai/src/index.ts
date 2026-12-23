@@ -29,6 +29,7 @@ export {
 export {
   type Candidate,
   type CandidateKind,
+  confirmKnownIssue,
   DEFAULT_THRESHOLDS,
   type DuplicateResult,
   decideDuplicate,
@@ -39,7 +40,7 @@ export {
   thresholdsFrom,
 } from './tasks/dedupe';
 export {
-  cleanQuestions,
+  cleanAsk,
   FOLLOWUP_PROMPT_VERSION,
   type FollowupInput,
   type FollowupResult,

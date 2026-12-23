@@ -76,6 +76,14 @@ export const submissions = pgTable(
     url: text('url').notNull(),
     /** P-07 follow-up questions and answers. */
     followups: jsonb('followups').$type<Followup[]>().notNull().default([]),
+    /*
+     * "Others reported this too": the issue offered (Otto's linear_issues.id)
+     * and whether the person said it was the same. No foreign key, like
+     * duplicate_of_submission_id: the issue copy can be removed without
+     * touching feedback; the worker treats a missing issue as no answer.
+     */
+    knownIssueId: uuid('known_issue_id'),
+    knownIssueSame: boolean('known_issue_same'),
     /** Linear priority, 0 (none) to 4 (low). */
     priority: integer('priority'),
     /** Why screening ignored this report (A-06). Set with status `ignored`. */
@@ -168,6 +176,11 @@ export const aiResults = pgTable(
     sentiment: text('sentiment', { enum: SENTIMENTS }),
     language: text('language'),
     actionability: real('actionability'),
+    /**
+     * A short, neutral description of the problem that other people using the
+     * product may see ("Others reported this too"): no names, numbers or details.
+     */
+    publicTitle: text('public_title'),
     missingInfo: jsonb('missing_info').$type<string[]>().notNull().default([]),
     /** Full validated model output, for debugging. Built from redacted input only. */
     raw: jsonb('raw'),

@@ -3,8 +3,8 @@ import { createFakeCompletion, createFakeEmbeddings } from '../src/fake';
 import { createMemoryLedger } from '../src/ledger';
 import { renderReport } from '../src/report';
 import { createAi } from '../src/runner';
-import { cleanQuestions, FOLLOWUP_SYSTEM, followupQuestions } from '../src/tasks/followup';
-import { normalizeUnderstanding, reporterWords } from '../src/tasks/understand';
+import { cleanAsk, FOLLOWUP_SYSTEM, followupQuestions, groundedIn } from '../src/tasks/followup';
+import { normalizeUnderstanding, publicLine, reporterWords } from '../src/tasks/understand';
 import { ctx, report } from './fixtures';
 
 function aiWith(fake = createFakeCompletion(), limit?: number) {
@@ -24,14 +24,25 @@ function aiWith(fake = createFakeCompletion(), limit?: number) {
 const vague = () => report({ text: "It's broken", console: [], network: [], trail: [] });
 
 describe('followupQuestions [P-07]', () => {
-  it('asks up to two questions on the fast model when feedback is vague', async () => {
+  it('asks one question on the fast model, built from the last click, with tap answers', async () => {
     const { ai, fake, ledger } = aiWith();
-    const result = await followupQuestions(ai, ctx, vague());
-    expect(result.by).toBe('model');
-    expect(result.questions).toEqual([
-      'What were you trying to do?',
-      'What did you expect to happen instead?',
-    ]);
+    const result = await followupQuestions(
+      ai,
+      ctx,
+      report({
+        text: "It's broken",
+        console: [],
+        network: [],
+        trail: [{ kind: 'click', selector: '#export', text: 'Export CSV', at: '' }],
+      }),
+    );
+    expect(result).toMatchObject({
+      by: 'model',
+      ask: {
+        question: 'You clicked "Export CSV". What happened next?',
+        choices: ['Nothing happened', 'An error showed', 'Something else'],
+      },
+    });
     expect(fake.requests[0]?.model).toBe('fast');
     expect(fake.requests[0]?.content.some((c) => c.type === 'image')).toBe(false);
     expect(ledger.calls[0]?.task).toBe('followup');
@@ -39,21 +50,33 @@ describe('followupQuestions [P-07]', () => {
 
   it('asks nothing when the feedback is clear', async () => {
     const { ai } = aiWith();
-    expect((await followupQuestions(ai, ctx, report())).questions).toEqual([]);
+    expect((await followupQuestions(ai, ctx, report())).ask).toBeNull();
   });
 
-  it('ignores questions when the model rates the feedback actionable', async () => {
+  it('ignores the question when the model rates the feedback actionable', async () => {
     const fake = createFakeCompletion({
-      followup: () => ({ actionability: 0.7, questions: ['Which report?'] }),
+      followup: () => ({ actionability: 0.7, question: 'Which report?', choices: [] }),
     });
     const { ai } = aiWith(fake);
-    expect((await followupQuestions(ai, ctx, vague())).questions).toEqual([]);
+    expect((await followupQuestions(ai, ctx, vague())).ask).toBeNull();
+  });
+
+  it('drops a question that invents something not captured', async () => {
+    const fake = createFakeCompletion({
+      followup: () => ({
+        actionability: 0.2,
+        question: 'You clicked "Delete account" and got error 503. What happened?',
+        choices: ['Yes', 'No'],
+      }),
+    });
+    const { ai } = aiWith(fake);
+    expect((await followupQuestions(ai, ctx, vague())).ask).toBeNull();
   });
 
   it('asks nothing when the workspace is over its AI budget', async () => {
     const { ai, fake } = aiWith(createFakeCompletion(), 0);
     const result = await followupQuestions(ai, ctx, vague());
-    expect(result).toEqual({ questions: [], by: 'skipped', reason: 'over_budget' });
+    expect(result).toEqual({ ask: null, by: 'skipped', reason: 'over_budget' });
     expect(fake.requests).toHaveLength(0);
   });
 
@@ -61,7 +84,7 @@ describe('followupQuestions [P-07]', () => {
     const fake = createFakeCompletion({ followup: () => ({ nope: true }) });
     const { ai } = aiWith(fake);
     const result = await followupQuestions(ai, ctx, vague());
-    expect(result.questions).toEqual([]);
+    expect(result.ask).toBeNull();
     expect(result.by).toBe('skipped');
   });
 
@@ -70,29 +93,59 @@ describe('followupQuestions [P-07]', () => {
   });
 });
 
-describe('cleanQuestions', () => {
-  it('keeps at most two short questions, without repeats', () => {
+describe('cleanAsk', () => {
+  const context = 'clicked "Export CSV" on /reports, GET /api/export 500';
+
+  it('keeps a grounded question and up to three short, distinct choices', () => {
     expect(
-      cleanQuestions([
-        '  Which   report were you on? ',
-        'which report were you on?',
-        'Tell me more.',
-        `${'Why '.repeat(60)}?`,
-        'What did you expect?',
-        'What happened next?',
-      ]),
-    ).toEqual(['Which report were you on?', 'What did you expect?']);
+      cleanAsk(
+        {
+          question: '  You clicked  "Export CSV" and got a 500. Did a file download? ',
+          choices: ['Yes', 'yes', 'No.', 'Not sure', 'Maybe', `${'x'.repeat(50)}`],
+        },
+        context,
+      ),
+    ).toEqual({
+      question: 'You clicked "Export CSV" and got a 500. Did a file download?',
+      choices: ['Yes', 'No', 'Not sure'],
+    });
   });
 
-  it('drops questions that ask for personal data', () => {
-    expect(
-      cleanQuestions([
-        "What's your email so we can follow up?",
-        'Could you share your phone number?',
-        'What is your password?',
-        'What were you trying to do?',
-      ]),
-    ).toEqual(['What were you trying to do?']);
+  it('drops questions that ask for personal data or are not questions', () => {
+    for (const question of [
+      "What's your email so we can follow up?",
+      'Could you share your phone number?',
+      'Tell me more.',
+      null,
+    ]) {
+      expect(cleanAsk({ question, choices: [] }, context)).toBeNull();
+    }
+  });
+
+  it('offers no choices when fewer than two fit', () => {
+    expect(cleanAsk({ question: 'What were you doing?', choices: ['Yes'] }, context)).toEqual({
+      question: 'What were you doing?',
+      choices: [],
+    });
+  });
+
+  it('only allows numbers and quoted names that were captured', () => {
+    expect(groundedIn('Did the 500 error show?', context)).toBe(true);
+    expect(groundedIn('You clicked 3 times?', context)).toBe(true); // Small counts are fine.
+    expect(groundedIn('Was it order 48213?', context)).toBe(false);
+    expect(groundedIn('Did "Save changes" fail?', context)).toBe(false);
+  });
+});
+
+describe('publicLine', () => {
+  it('keeps short, neutral descriptions and refuses anything that looks personal', () => {
+    expect(publicLine(' "Export fails on large reports." ')).toBe('Export fails on large reports');
+    expect(publicLine('Invoice 48213 shows the wrong total')).toBeNull();
+    expect(publicLine('Emails to jo@example.com bounce')).toBeNull();
+    expect(publicLine('See https://example.com')).toBeNull();
+    expect(publicLine('[email] cannot sign in')).toBeNull();
+    expect(publicLine(null)).toBeNull();
+    expect(publicLine('x'.repeat(90))).toBeNull();
   });
 });
 
@@ -127,6 +180,7 @@ describe('follow-up answers in the write-up', () => {
         severityReasons: 'r',
         title: 'Export fails',
         summary: 's',
+        publicTitle: 'Export fails',
         steps: [
           { text: 'Export the filtered list', trailIndex: null, quote: 'filtered list to CSV' },
         ],

@@ -131,6 +131,7 @@ describe('normalizeUnderstanding', () => {
     severityReasons: 'Workaround exists.',
     title: 'Export to CSV does nothing on filtered reports.',
     summary: 'Export fails.',
+    publicTitle: 'Export does nothing on filtered reports',
     steps: [{ text: 'Click export', trailIndex: 2, quote: null }],
     expected: '  ',
     actual: 'Nothing happens',

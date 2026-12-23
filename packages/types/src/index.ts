@@ -240,10 +240,17 @@ export const CAPTURE_LIMITS = {
 
 /**
  * P-07: live follow-up questions before sending. One round only: the widget
- * asks, the person answers or skips, then the feedback is sent.
+ * asks, the person answers or skips, then the feedback is sent. Since
+ * 2026-12-23 the AI asks one question with tap-to-answer choices.
  */
 export const FOLLOWUP_LIMITS = {
+  /** Questions stored with a submission. Older widgets asked up to two. */
   questions: 2,
+  /** Questions asked now: one, with choices. */
+  asked: 1,
+  /** Tap-to-answer choices offered with the question. */
+  choices: 3,
+  choiceMaxLength: 40,
   questionMaxLength: 200,
   answerMaxLength: 1000,
   /** Below this actionability (0 to 1) the AI asks questions. */
@@ -265,10 +272,45 @@ export interface FollowupRequest {
   };
 }
 
-export interface FollowupResponse {
-  /** Empty when the feedback is clear enough, or when the check could not run. */
-  questions: string[];
+/** P-07: the one question to ask, with short answers to tap. */
+export interface FollowupAsk {
+  question: string;
+  /** 2 or 3 short answers; may be empty, then the person types. */
+  choices: string[];
 }
+
+/**
+ * An open issue that looks like the same problem ("Others reported this too").
+ * Only issues from the same project that Otto sent or merged feedback into.
+ */
+export interface KnownIssueMatch {
+  /** Otto's own ID for the issue (not Linear's), sent back with the feedback. */
+  id: string;
+  /** Short, neutral description written for the public: no names or numbers. */
+  title: string;
+}
+
+export interface FollowupResponse {
+  /** Older widgets read this: the question text only. Empty when there is none. */
+  questions: string[];
+  ask?: FollowupAsk;
+  match?: KnownIssueMatch;
+}
+
+/** The person's answer to "Others reported this too". */
+export interface KnownIssueAnswer {
+  id: string;
+  /** True for "Yes, that's it": the feedback joins that issue. */
+  same: boolean;
+}
+
+export const KNOWN_ISSUE = {
+  /** Least similarity (0 to 1) before the fast model is asked to confirm. */
+  minSimilarity: 0.7,
+  /** Issues the fast model looks at. */
+  candidates: 3,
+  publicTitleMaxLength: 80,
+} as const;
 
 // ---------------------------------------------------------------------------
 // Ingest API contract (milestone 2)

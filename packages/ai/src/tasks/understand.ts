@@ -1,6 +1,7 @@
 import {
   FEEDBACK_TYPES,
   type FeedbackType,
+  KNOWN_ISSUE,
   type ReproStep,
   SENTIMENTS,
   SEVERITIES,
@@ -12,7 +13,7 @@ import type { ContentBlock } from '../provider';
 import { loggableReport, type ReportInput, renderReport } from '../report';
 import type { Ai, CallContext } from '../runner';
 
-export const UNDERSTAND_PROMPT_VERSION = 'understand-v1';
+export const UNDERSTAND_PROMPT_VERSION = 'understand-v2';
 
 export const UNDERSTAND_SYSTEM = `You turn one piece of user feedback into a clear, honest draft for an engineering ticket. The feedback was sent through a widget on a website or web app. With the reporter's words you get what the widget captured: the page, the element they pinned, their recent actions (the trail), console errors, failed or slow requests, their browser, and sometimes a screenshot.
 
@@ -41,6 +42,8 @@ title: at most 80 characters, plain and specific, naming what fails and where, s
 
 summary: one sentence an engineer can act on.
 
+publicTitle: the problem or request described for other people who use the same product, who may be asked "Did someone already report this?". At most 60 characters, plain and general, such as "Export fails on large reports" or "Add a dark mode". Never include names, companies, emails, numbers, IDs, amounts, record names or anything only this reporter would know. Null if it can't be said without such details.
+
 steps: how to reproduce it, in order, written as short instructions. Every step must cite its evidence:
 - trailIndex: the [number] of the trail action it comes from, or
 - quote: words copied exactly, character for character, from the reporter's text inside <report> (in its original language).
@@ -64,6 +67,7 @@ export const understandSchema = z.object({
   severityReasons: z.string(),
   title: z.string(),
   summary: z.string(),
+  publicTitle: z.string().nullable(),
   steps: z.array(
     z.object({
       text: z.string(),
@@ -89,6 +93,8 @@ export interface Understanding {
   severityReasons: string;
   title: string;
   summary: string;
+  /** Neutral description other people may see ("Others reported this too"), or null. */
+  publicTitle: string | null;
   steps: ReproStep[];
   /** Steps the model gave that cited nothing real, so were removed. */
   droppedSteps: number;
@@ -107,6 +113,19 @@ const comparable = (s: string) =>
     .toLowerCase()
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201c\u201d]/g, '"');
+
+/**
+ * The public description, checked: never anything that looks like personal
+ * or account detail (an email, a link, a long number). Null if unsure.
+ */
+export function publicLine(value: string | null): string | null {
+  if (!value) return null;
+  const t = squash(value)
+    .replace(/^["'“‘]+|["'”’]+$/g, '')
+    .replace(/[.\s]+$/, '');
+  if (!t || /@|https?:|www\.|\d{3,}|\[[a-z]+\]/i.test(t)) return null;
+  return t.length <= KNOWN_ISSUE.publicTitleMaxLength ? t : null;
+}
 
 export function shortenTitle(title: string): string {
   const t = squash(title).replace(/[.\s]+$/, '');
@@ -179,6 +198,7 @@ export function normalizeUnderstanding(
     severityReasons: squash(out.severityReasons),
     title: shortenTitle(out.title),
     summary: squash(out.summary),
+    publicTitle: publicLine(out.publicTitle),
     steps,
     droppedSteps: dropped,
     expected: nullIfBlank(out.expected),
