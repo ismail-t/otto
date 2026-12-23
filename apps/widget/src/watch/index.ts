@@ -10,6 +10,7 @@
  * the server agrees.
  */
 import {
+  ALWAYS_ASK_KIND,
   type FrictionKind,
   matchesAny,
   type PromptDecision,
@@ -101,15 +102,20 @@ export interface PromptMemory {
   muted?: boolean;
 }
 
-/** P-06, in the browser. The server checks again: storage can be cleared. */
+/**
+ * P-06, in the browser. The server checks again: storage can be cleared.
+ * Rage clicks skip the frequency limits; only "Don't ask again" stops them.
+ */
 export function allowed(
   cfg: WidgetPrompts,
   memory: PromptMemory,
   shownThisSession: number,
   now: number,
+  kind?: FrictionKind,
 ): boolean {
+  if (memory.muted) return false;
+  if (kind === ALWAYS_ASK_KIND) return true;
   return (
-    !memory.muted &&
     shownThisSession < cfg.maxPerSession &&
     !(memory.shownAt && now - memory.shownAt < cfg.maxPerUserDays * DAY_MS) &&
     !(memory.dismissedAt && now - memory.dismissedAt < cfg.dismissCooldownDays * DAY_MS)
@@ -232,10 +238,11 @@ export function watch(core: Core): void {
       });
     }
 
-    if (tried) return;
+    const always = signal.kind === ALWAYS_ASK_KIND;
+    if (tried && !always) return;
     const rule = pickRule(cfg, signal.kind, url, core.identity().account?.plan);
-    if (!rule || !allowed(cfg, read(local, {}), read(session, 0), Date.now())) return;
-    tried = true;
+    if (!rule || !allowed(cfg, read(local, {}), read(session, 0), Date.now(), signal.kind)) return;
+    if (!always) tried = true;
     setTimeout(() => {
       ask(signal, rule, url).catch((err: unknown) => core.report('watch.prompt', err));
     }, rule.delayMs);

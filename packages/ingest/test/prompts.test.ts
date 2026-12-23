@@ -29,7 +29,10 @@ async function withPrompts(s: S, rule: Partial<typeof promptRules.$inferInsert> 
       name: 'Rage clicks on reports',
       kind: 'friction',
       question: 'Stuck on something?',
-      conditions: { frictionKinds: ['rage_click'], urlPatterns: ['/reports*'] },
+      conditions: {
+        frictionKinds: ['rage_click', 'failed_request_after_action'],
+        urlPatterns: ['/reports*'],
+      },
       ...rule,
     })
     .returning({ id: promptRules.id });
@@ -163,23 +166,44 @@ describe('POST /v1/prompts [P-06]', () => {
   it('records a prompt, then waits 7 days before the next for that visitor', async () => {
     const s = await setup();
     const id = await withPrompts(s);
-    const first = await ask(s, request(id));
+    const failed = (over: Partial<PromptRequest> = {}) =>
+      request(id, { kind: 'failed_request_after_action', ...over });
+    const first = await ask(s, failed());
     expect(first.show).toBe(true);
-    expect(await ask(s, request(id))).toEqual({ show: false, reason: 'too_soon' });
-    expect((await ask(s, request(id, { anonymousId: 'anon_visitor_0002' }))).show).toBe(true);
+    expect(await ask(s, failed())).toEqual({ show: false, reason: 'too_soon' });
+    expect((await ask(s, failed({ anonymousId: 'anon_visitor_0002' }))).show).toBe(true);
 
     // A week later the first visitor may be asked again.
     await s.db
       .update(promptEvents)
       .set({ shownAt: new Date(Date.now() - 8 * DAY) })
       .where(eq(promptEvents.anonymousId, 'anon_visitor_0001'));
+    expect((await ask(s, failed())).show).toBe(true);
+  });
+
+  it('asks about every rage click, even after "Not now", until "Don\'t ask again"', async () => {
+    const s = await setup();
+    const id = await withPrompts(s);
+    const first = await ask(s, request(id));
+    if (!first.show) throw new Error('expected a prompt');
+    const second = await ask(s, request(id));
+    expect(second.show).toBe(true);
+    const outcome = (eventId: string, value: string) =>
+      post(s.app, `/v1/prompts/${eventId}/outcome`, {
+        anonymousId: 'anon_visitor_0001',
+        outcome: value,
+      });
+    expect((await outcome(first.eventId, 'dismissed')).status).toBe(204);
     expect((await ask(s, request(id))).show).toBe(true);
+    expect((await outcome(first.eventId, 'muted')).status).toBe(204);
+    expect(await ask(s, request(id))).toEqual({ show: false, reason: 'muted' });
   });
 
   it('honours "Not now" for 30 days and "Don\'t ask again" for good', async () => {
     const s = await setup();
     const id = await withPrompts(s);
-    const shown = await ask(s, request(id));
+    const failed = () => request(id, { kind: 'failed_request_after_action' });
+    const shown = await ask(s, failed());
     if (!shown.show) throw new Error('expected a prompt');
     const outcome = (eventId: string, body: unknown) =>
       post(s.app, `/v1/prompts/${eventId}/outcome`, body);
@@ -196,7 +220,7 @@ describe('POST /v1/prompts [P-06]', () => {
       .update(promptEvents)
       .set({ shownAt: new Date(Date.now() - 10 * DAY) })
       .where(eq(promptEvents.id, shown.eventId));
-    expect(await ask(s, request(id))).toEqual({ show: false, reason: 'cooldown' });
+    expect(await ask(s, failed())).toEqual({ show: false, reason: 'cooldown' });
 
     expect(
       (await outcome(shown.eventId, { anonymousId: 'anon_visitor_0001', outcome: 'muted' })).status,
@@ -205,7 +229,7 @@ describe('POST /v1/prompts [P-06]', () => {
       .update(promptEvents)
       .set({ shownAt: new Date(Date.now() - 400 * DAY) })
       .where(eq(promptEvents.id, shown.eventId));
-    expect(await ask(s, request(id))).toEqual({ show: false, reason: 'muted' });
+    expect(await ask(s, failed())).toEqual({ show: false, reason: 'muted' });
   });
 
   it('refuses blocked pages, other signals and unknown rules', async () => {

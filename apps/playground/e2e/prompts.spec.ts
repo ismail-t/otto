@@ -103,6 +103,23 @@ test('no prompt on a blocked page, but the struggle is still counted (P-01, P-06
     .toBe(true);
 });
 
+test('every rage click is asked about, even after "Not now" (P-03, P-06)', async ({ page }) => {
+  await page.goto('/');
+  await ready(page);
+  await watcherReady(page);
+  await rageClick(page, '#slow');
+  await toast(page).getByRole('button', { name: 'Not now' }).first().click();
+  await expect(toast(page)).toBeHidden();
+  await page.waitForTimeout(1100); // A new burst of clicks, not the same one.
+  await rageClick(page, '#slow');
+  await expect(toast(page)).toBeVisible();
+  await page.reload();
+  await ready(page);
+  await watcherReady(page);
+  await rageClick(page, 'h1');
+  await expect(toast(page)).toBeVisible();
+});
+
 test('"Not now" closes the prompt with Escape too', async ({ page }) => {
   await page.goto('/');
   await ready(page);
