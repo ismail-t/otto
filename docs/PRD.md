@@ -45,7 +45,7 @@ The product succeeds when a team can install it in under 10 minutes and their Li
 
 ### Non-goals (for v1)
 
-- Full analytics or session replay product (we keep a short action trail, not full replay).
+- Full analytics or session replay product. We keep a short action trail, and at most a short replay of the moments before feedback (C-10), never whole sessions.
 - Long-form research studies, interviews or panels (Feedbaq’s territory).
 - Public roadmap or voting board (possible v2).
 - Integrations other than Linear and Slack (Jira and GitHub Issues later).
@@ -133,7 +133,7 @@ The MVP is 38 “Must” requirements across eight areas; each row has an ID Cla
 | C-07 | Action trail: last 30 user actions (clicks with selector and text, route changes, form submits, scroll to bottom). Typed values are never recorded | Must (MVP) |
 | C-08 | User and account context from `identify()`: ID, name, email, plan, MRR, company, signup date, plus custom traits | Must (MVP) |
 | C-09 | Voice note up to 60 s, transcribed server-side | Should (v1) |
-| C-10 | Screen recording up to 60 s (desktop browsers only, user-initiated) | Could (v2) |
+| C-10 | Replay of the last ~30 s before the feedback, attached automatically with nothing to click. Records how the page changed (DOM events, for example with rrweb), not pixels, so typed values, password fields and `data-private` areas are masked as in screenshots. The team plays it from a dashboard link in the Linear issue. Lazy-loaded outside the 5 KB loader. Build only if pilots show issues stuck on "can't reproduce" despite the screenshot and trail. Replaces user-recorded screen video, which was rejected on 2026-12-23: video shows typed text and private areas, needs the browser's share dialog, doesn't work on phones, and gives the AI nothing it can use | Could (v2) |
 | C-11 | File attachments: images and PDF, up to 10 MB each, 3 per submission | Should (v1) |
 | C-12 | Offline queue: unsent submissions persist in IndexedDB and retry with backoff | Should (v1) |
 
@@ -335,7 +335,7 @@ The worker is the only part that calls AI models and creates or merges Linear is
 | API | Next.js route handlers or Hono on the edge for ingest | One public endpoint, low latency |
 | Database | Postgres (Neon or Supabase) with pgvector, Drizzle ORM | One store for data and embeddings |
 | Jobs | Inngest or Trigger.dev | Durable AI and Linear steps with retries |
-| File storage | S3-compatible (Cloudflare R2) with signed URLs | Cheap screenshots and recordings |
+| File storage | S3-compatible (Cloudflare R2) with signed URLs | Cheap screenshots and replays |
 | Auth | Better Auth or Clerk (email link, Google) | Workspaces and roles out of the box |
 | AI | Anthropic API (Sonnet, Haiku), an embedding model, Whisper-class transcription | See AI pipeline |
 | Email | Resend | Dashboard sign-in links (never to reporters) |
@@ -368,7 +368,7 @@ Ship in three phases, each gated by real use: the MVP proves the capture-to-Line
 | --- | --- | --- | --- |
 | MVP: the loop | Weeks 1 to 6 | Widget and context capture; AI drafts and dedupe; Linear issues and Customer Requests; core friction prompts | Live on AUX's own site for two weeks with success metrics on track |
 | v1: proactive | Weeks 7 to 12 | Annotation and voice notes; moment-based prompts; known-issue suggestions; routing, Slack, insights | Three pilot products in production |
-| v2: reach | After pilots | Chrome extension; screen recording; MCP server for coding agents; native SDKs; Jira and GitHub |  |
+| v2: reach | After pilots | Chrome extension; short replay before feedback (C-10), if pilots need it; MCP server for coding agents; native SDKs; Jira and GitHub |  |
 
 The first gate is running on AUX’s own site for two weeks with the success metrics on track; the second is three pilot products using it in production.
 
