@@ -20,8 +20,7 @@ async function counts(h: TestDb) {
       (select count(*)::int from submissions) as submissions,
       (select count(*)::int from evidence) as evidence,
       (select count(*)::int from ai_results) as ai_results,
-      (select count(*)::int from linear_links) as linear_links,
-      (select count(*)::int from notifications) as notifications
+      (select count(*)::int from linear_links) as linear_links
   `);
   return rows.rows[0];
 }
@@ -43,7 +42,6 @@ describe('seed', () => {
       evidence: 10,
       ai_results: 6,
       linear_links: 4,
-      notifications: 3,
     });
   });
 

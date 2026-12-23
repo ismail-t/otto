@@ -6,9 +6,8 @@ The look of the widget, and the tokens the dashboard's shadcn/ui theme should re
 
 Most feedback widgets are a grey form behind a chat bubble. Otto says exactly what it attaches and what it never takes, and shows where the report goes next.
 
-- **Own identity, client's colour.** A white launcher pill with the Otto wordmark, and a white panel with a quiet header, stay Otto's on every site. The client's brand colour appears only where it does a job: the send button, the selected type, the pinned element and focus rings.
+- **Always Otto.** A white launcher pill with the Otto wordmark, a white panel with the wordmark in a quiet header, and Otto green. The same on every site: no client name, colour, logo or wording (decided 2026-12-23).
 - **The host's font.** The widget inherits the page's font family, so it sits naturally on any site. Everything else (sizes, spacing, colour) is fixed and isolated in Shadow DOM.
-- **Signature: the loop.** The receipt shows Sent → In Linear → Fixed → Back to you, with a dashed path returning to the start. It reflects real state; milestone 8 completes it in the "it's fixed" notice.
 - **Quiet by default.** The launcher is a 40 px pill that never animates for attention. Nothing covers the page on desktop. On mobile, the bottom sheet does, because there is no room otherwise.
 
 Avoid: chat bubbles and avatars, gradients, glassy blur, coloured bars down one side of a box, emoji, glow, modals by reflex, and more than one decorative motion.
@@ -27,16 +26,9 @@ Light only. There is no dark mode, and a computer set to dark mode does not chan
 | field | `#FFFFFF` | Inputs |
 | field-line | `#7D8A85` | Input and chip borders (3:1 against the panel) |
 | err-bg / err-line / err-fg | `#FDF1EF` / `#D9988C` / `#8A2416` | Error notice |
-| accent (default) | `#17785A` | Otto green, replaced by the client's brand colour |
+| accent | `#17785A` | Otto green: the send button, the selected type, the pinned element and focus rings. White text on it |
 
-Brand colour rules (`accentTokens()`):
-
-- Text on the accent is white or near-black (`#0D1A16`), whichever contrasts more.
-- Where the accent is used as text, it must reach 4.5:1 against the panel, or the plain text colour is used instead.
-- Focus rings use the accent only if it reaches 3:1 against the panel.
-- Invalid colours fall back to Otto green.
-
-A unit test checks every palette pair and a spread of brand colours against WCAG 2.2 AA.
+A unit test checks every palette pair, and Otto green as a fill, as text and as a focus ring, against WCAG 2.2 AA.
 
 ## Type and space
 
@@ -49,15 +41,15 @@ A unit test checks every palette pair and a spread of brand colours against WCAG
 
 ## Components and states
 
-- **Launcher.** White pill with a light border and soft shadow: wordmark, divider, label. Label and position (bottom right or left) come from project settings; it can be hidden so the host opens Otto with `Otto.open()`.
-- **Panel** (368 px; a bottom sheet under 640 px). Header band, question, optional type chips, message, screenshot thumbnail, "Point at it", the "Otto also sends" box with "See exactly what is sent", email (anonymous users only), send.
+- **Launcher.** White pill with a light border and soft shadow: wordmark, divider, "Feedback". Its position (bottom right or left) comes from project settings; it can be hidden so the host opens Otto with `Otto.open()`.
+- **Panel** (368 px; a bottom sheet under 640 px). Header band with the wordmark, question, optional type chips, message, screenshot thumbnail, "Point at it", the "Otto also sends" box with "See exactly what is sent", send. No email field: Otto never writes back to the person (decided 2026-12-23).
 - **States.** Compose, field error, picking, sending, sent, send error (words kept, "Try again"), API unreachable (works with defaults). Every control has hover and focus-visible states.
 - **Mobile.** Bottom sheet with backdrop, 44 px touch targets, 16 px inputs (no iOS zoom).
 
 ## Motion
 
-One authored moment: when a report is sent, the first node pops and the accent line sets off towards "In Linear". The panel also fades up 8 px on open (180 ms). Both are off under `prefers-reduced-motion`.
+The panel fades up 8 px on open (180 ms), and not at all under `prefers-reduced-motion`. Nothing else moves.
 
 ## Words
 
-Short, plain and specific. Say what happened and what happens next: "Sent. Thanks for telling us.", "Couldn't send: the connection dropped. Your words are still here." Every string is overridable per project (`branding.strings`, keys in `apps/widget/src/ui/strings.ts`).
+Short, plain and specific. Say what happened and what happens next: "Sent. Thanks for telling us.", "Couldn't send: the connection dropped. Your words are still here." The same words on every site (`apps/widget/src/ui/strings.ts`); projects can't change them, and they never name the project. Never promise to tell the person when something is fixed.

@@ -18,7 +18,7 @@ import { AlertIcon, CloseIcon, Mark, PinnedIcon, TargetIcon } from './icons';
 import { startPicking } from './picker';
 import { takeScreenshot } from './screenshot';
 import { createStrings, joinList, plural, type StringKey, type Strings } from './strings';
-import { accentTokens, PALETTE } from './theme';
+import { ACCENT, PALETTE } from './theme';
 
 export interface Bridge {
   open(options?: OpenOptions): void;
@@ -34,7 +34,6 @@ const TOAST_WIDTH = 300;
 type Step = 'compose' | 'picking' | 'sending' | 'sent';
 type Shot = { status: 'taking' } | { status: 'ready'; blob: Blob; url: string } | null;
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FOCUSABLE = 'button,input,textarea,[href],[tabindex]:not([tabindex="-1"])';
 
 function newClientId(): string {
@@ -111,10 +110,9 @@ function detailLines(t: Strings, ev: Evidence, pinned: Pinned | null, shot: bool
 }
 
 export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
-  const t = useMemo(() => createStrings(core.config.branding.strings), [core]);
-  const project = core.config.projectName;
+  const t = useMemo(() => createStrings(), []);
   const mobile = useMedia('(max-width: 639px)');
-  const accent = accentTokens(core.config.branding.brandColor);
+  const accent = ACCENT;
   const p = PALETTE;
   const launcherShown = core.launcher() !== null;
 
@@ -122,13 +120,12 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
   const [step, setStep] = useState<Step>('compose');
   const [type, setType] = useState<FeedbackType | undefined>();
   const [text, setText] = useState('');
-  const [email, setEmail] = useState('');
   const [shot, setShot] = useState<Shot>(null);
   const [pinned, setPinned] = useState<Pinned | null>(null);
   const [hover, setHover] = useState<{ rect: DOMRect; label: string } | null>(null);
   const [details, setDetails] = useState(false);
   const [error, setError] = useState<StringKey | null>(null);
-  const [invalid, setInvalid] = useState<{ text?: boolean; email?: boolean }>({});
+  const [invalid, setInvalid] = useState<{ text?: boolean }>({});
   const [receipt, setReceipt] = useState<SubmissionReceipt | null>(null);
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   /** P-07: questions from the AI, shown once before sending. */
@@ -147,7 +144,6 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
   const shotRun = useRef(0);
   const panel = useRef<HTMLElement>(null);
   const textArea = useRef<HTMLTextAreaElement>(null);
-  const emailInput = useRef<HTMLInputElement>(null);
   const pointButton = useRef<HTMLButtonElement>(null);
   const unpinButton = useRef<HTMLButtonElement>(null);
   const sentHeading = useRef<HTMLHeadingElement>(null);
@@ -155,9 +151,6 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
   const focusNext = useRef<'text' | 'unpin' | 'point' | 'sent' | 'cancel' | 'followup' | null>(
     null,
   );
-
-  const identity = core.identity();
-  const identified = Boolean(identity.user);
 
   const act =
     <A extends unknown[]>(where: string, fn: (...args: A) => void) =>
@@ -351,11 +344,8 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
   const send = async (skip = false) => {
     if (step === 'sending') return;
     const body = text.trim();
-    const mail = email.trim();
-    const problems = { text: !body, email: !identified && mail !== '' && !EMAIL.test(mail) };
-    setInvalid(problems);
-    if (problems.text) return textArea.current?.focus();
-    if (problems.email) return emailInput.current?.focus();
+    setInvalid({ text: !body });
+    if (!body) return textArea.current?.focus();
     if (!evidence) return;
 
     setError(null);
@@ -399,7 +389,6 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
         clientId: clientId.current,
         ...(type ? { type } : {}),
         text: body,
-        ...(!id.user && mail ? { email: mail } : {}),
         source: fromPrompt.current ? 'friction' : 'manual',
         ...(fromPrompt.current ? { promptEventId: fromPrompt.current } : {}),
         ...(id.user ? { user: id.user } : { anonymousId: id.anonymousId }),
@@ -530,13 +519,7 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
         mobile ? 'min-h-12 text-[16px]' : 'min-h-11'
       } ${step === 'sending' ? 'opacity-70' : ''}`}
     >
-      {step === 'sending'
-        ? t('sending')
-        : error
-          ? t('retry')
-          : project
-            ? t('send', { project })
-            : t('sendFallback')}
+      {step === 'sending' ? t('sending') : error ? t('retry') : t('send')}
     </button>
   );
 
@@ -612,7 +595,7 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
           ref={panel}
           role="dialog"
           aria-modal="true"
-          aria-label={project ? t('dialogLabel', { project }) : t('dialogFallback')}
+          aria-label={t('dialogLabel')}
           onKeyDown={onPanelKey}
           class={`o-panel fixed z-[2147483002] flex flex-col overflow-hidden bg-panel text-fg ${
             mobile
@@ -622,9 +605,7 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
         >
           <header class="flex shrink-0 items-center gap-2.5 border-b border-line bg-panel py-2.5 pr-2.5 pl-4 text-fg">
             <Mark />
-            <span class="min-w-0 flex-1 truncate text-sm text-muted">
-              {project ? t('headerFor', { project }) : ''}
-            </span>
+            <span class="flex-1" />
             <button
               type="button"
               onClick={act('ui.close', closePanel)}
@@ -649,10 +630,7 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
                     </strong>
                   </p>
                 </div>
-                <Loop t={t} />
-                <p class="text-center text-sm text-muted">
-                  {(identity.user?.email ?? email.trim()) ? t('sentEmail') : t('sentNoEmail')}
-                </p>
+                <p class="text-muted">{t('sentNext')}</p>
                 <button
                   type="button"
                   onClick={act('ui.done', closePanel)}
@@ -837,33 +815,6 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
                   )}
                 </div>
 
-                {!identified && (
-                  <div class="flex flex-col gap-1">
-                    <label for="otto-email" class="text-sm font-semibold">
-                      {t('email')} <span class="font-normal text-muted">{t('optional')}</span>
-                    </label>
-                    <input
-                      id="otto-email"
-                      ref={emailInput}
-                      type="email"
-                      autoComplete="email"
-                      value={email}
-                      onInput={(e) => setEmail(e.currentTarget.value)}
-                      aria-invalid={invalid.email || undefined}
-                      aria-describedby="otto-email-hint"
-                      class={`o-field w-full rounded-lg border bg-field px-3 py-2 ${
-                        invalid.email ? 'border-err-fg' : 'border-field-line'
-                      } ${mobile ? 'text-[16px]' : ''}`}
-                    />
-                    <span
-                      id="otto-email-hint"
-                      class={`text-xs ${invalid.email ? 'text-err-fg' : 'text-muted'}`}
-                    >
-                      {invalid.email ? t('emailInvalid') : t('emailHint')}
-                    </span>
-                  </div>
-                )}
-
                 {errorBox}
                 {sendButton}
               </form>
@@ -909,57 +860,6 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
           </div>
         </>
       )}
-    </div>
-  );
-}
-
-/**
- * The signature: where the report goes next. Sent is lit; the accent line
- * sets off towards Linear, and the dashed path shows it coming back to you.
- */
-function Loop({ t }: { t: Strings }) {
-  const stages: StringKey[] = ['stage_sent', 'stage_linear', 'stage_fixed', 'stage_back'];
-  return (
-    <div class="pt-3.5 pb-1.5">
-      <ol class="mb-1.5 grid grid-cols-4 text-center text-xs">
-        {stages.map((key, i) => (
-          <li
-            key={key}
-            aria-current={i === 0 ? 'step' : undefined}
-            class={i === 0 ? 'font-strong text-accent-text' : 'text-muted'}
-          >
-            {t(key)}
-          </li>
-        ))}
-      </ol>
-      <svg viewBox="0 0 336 52" fill="none" aria-hidden="true" class="h-auto w-full">
-        <path d="M42 10H294" stroke="var(--o-line)" stroke-width="2" />
-        <path
-          d="M294 10c24 0 24 34 0 34H42c-24 0-24-34 0-34"
-          stroke="var(--o-field-line)"
-          stroke-width="1.5"
-          stroke-dasharray="3 4"
-        />
-        <path
-          class="o-loop-run"
-          d="M42 10H84"
-          stroke="var(--o-accent)"
-          stroke-width="2.5"
-          stroke-linecap="round"
-        />
-        <circle class="o-loop-node" cx="42" cy="10" r="6" fill="var(--o-accent)" />
-        {[126, 210, 294].map((cx) => (
-          <circle
-            key={cx}
-            cx={cx}
-            cy="10"
-            r="5"
-            fill="var(--o-panel)"
-            stroke="var(--o-field-line)"
-            stroke-width="2"
-          />
-        ))}
-      </svg>
     </div>
   );
 }

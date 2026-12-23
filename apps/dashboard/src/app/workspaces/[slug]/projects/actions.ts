@@ -50,8 +50,6 @@ export async function createProjectAction(
   redirect(`/workspaces/${slug}/projects/${id}`);
 }
 
-const HEX = /^#[0-9a-f]{6}$/i;
-
 export async function saveProjectAction(
   slug: string,
   id: string,
@@ -77,23 +75,11 @@ export async function saveProjectAction(
     errors.maskSelectors = `Not a CSS selector: ${masks.invalid.join(', ')}`;
   }
 
-  const displayName = text('displayName').slice(0, 60);
-  const brandColor = text('brandColor');
-  if (brandColor && !HEX.test(brandColor)) errors.brandColor = 'Use a hex colour like #17785A.';
-  const label = text('launcherLabel').slice(0, 30);
   const position = text('launcherPosition') === 'bottom-left' ? 'bottom-left' : 'bottom-right';
 
   if (Object.keys(errors).length) {
     const values: Record<string, string | boolean> = {};
-    for (const k of [
-      'name',
-      'allowedDomains',
-      'maskSelectors',
-      'displayName',
-      'brandColor',
-      'launcherLabel',
-      'launcherPosition',
-    ]) {
+    for (const k of ['name', 'allowedDomains', 'maskSelectors', 'launcherPosition']) {
       values[k] = text(k);
     }
     values.screenshots = form.get('screenshots') === 'on';
@@ -105,15 +91,7 @@ export async function saveProjectAction(
     name: name.data ?? '',
     allowedDomains: domains.domains,
     privacyMasks: { selectors: masks.selectors, screenshots: form.get('screenshots') === 'on' },
-    branding: {
-      displayName: displayName || undefined,
-      brandColor: brandColor || undefined,
-      launcher: {
-        position,
-        label: label || undefined,
-        hidden: form.get('launcherHidden') === 'on',
-      },
-    },
+    branding: { launcher: { position, hidden: form.get('launcherHidden') === 'on' } },
   });
   if (!saved) return { status: 'error', errors: { form: 'This project no longer exists.' } };
   revalidatePath(`/workspaces/${slug}/projects`);

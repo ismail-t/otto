@@ -10,9 +10,6 @@ interface Values {
   allowedDomains: string;
   maskSelectors: string;
   screenshots: boolean;
-  displayName: string;
-  brandColor: string;
-  launcherLabel: string;
   launcherPosition: string;
   launcherHidden: boolean;
 }
@@ -92,44 +89,8 @@ export function ProjectForm({ slug, id, values }: { slug: string; id: string; va
         </Field>
       </Group>
 
-      <Group title="Look">
+      <Group title="Feedback button">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            id="displayName"
-            label="Name shown in the widget"
-            hint="For example the client's product name. Defaults to the project name."
-          >
-            <Input
-              id="displayName"
-              name="displayName"
-              defaultValue={v.displayName}
-              maxLength={60}
-            />
-          </Field>
-          <Field
-            id="brandColor"
-            label="Brand colour"
-            hint="Hex, like #17785A. Otto adjusts it if the contrast is too low."
-            error={err.brandColor}
-          >
-            <Input
-              id="brandColor"
-              name="brandColor"
-              defaultValue={v.brandColor}
-              placeholder="#17785A"
-              className="font-mono"
-              maxLength={7}
-              {...invalid('brandColor', err)}
-            />
-          </Field>
-          <Field id="launcherLabel" label="Button label" hint="Defaults to “Feedback”.">
-            <Input
-              id="launcherLabel"
-              name="launcherLabel"
-              defaultValue={v.launcherLabel}
-              maxLength={30}
-            />
-          </Field>
           <Field id="launcherPosition" label="Button position">
             <Select
               id="launcherPosition"

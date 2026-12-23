@@ -3,8 +3,8 @@ import type { Branding, PrivacyMasks } from '@otto/types';
 import { eq } from 'drizzle-orm';
 
 /*
- * Project setup (D-04): name, allowed domains, privacy masks, branding and
- * the install snippet. The ingest API caches project settings for up to a
+ * Project setup (D-04): name, allowed domains, privacy masks, where the
+ * feedback button goes, and the install snippet. The ingest API caches project settings for up to a
  * minute (INGEST_PROJECT_CACHE_TTL_MS), so saved changes reach the widget
  * within that time.
  */
@@ -40,20 +40,16 @@ export async function updateProject(
   id: string,
   settings: ProjectSettings,
 ): Promise<boolean> {
-  const current = await getProject(db, workspaceId, id);
-  if (!current) return false;
+  if (!(await getProject(db, workspaceId, id))) return false;
   await db
     .update(projects)
     .set({
       name: settings.name,
       allowedDomains: settings.allowedDomains,
       privacyMasks: settings.privacyMasks,
-      // Keep branding fields this form doesn't edit (strings, logo).
-      branding: {
-        ...current.branding,
-        ...settings.branding,
-        launcher: { ...current.branding.launcher, ...settings.branding.launcher },
-      },
+      // Replaces the whole value, so names, colours and wording saved before
+      // Otto always looked like Otto (2026-12-23) are dropped on the next save.
+      branding: settings.branding,
     })
     .where(inWorkspace(projects, workspaceId, eq(projects.id, id)));
   return true;

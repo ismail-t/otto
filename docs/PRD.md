@@ -12,7 +12,6 @@ The name Otto says it works automatically, and as a palindrome it reads the same
 
 - Feedback widgets produce noise: vague one-liners, duplicates, and no reproduction context.
 - Product teams copy feedback into Linear by hand, so most of it never arrives, and none of it links back to the user who asked.
-- Users who report a problem never hear whether it was fixed, so they stop reporting.
 - Passive widgets only hear from people motivated enough to click. The quiet majority who hit friction and leave say nothing.
 
 ### What “smart and proactive” means here
@@ -71,16 +70,16 @@ Four people touch the product; the end user and the triager matter most, because
 
 | Persona | Who they are | What they need | Where they interact |
 | --- | --- | --- | --- |
-| End user (reporter) | A customer using the host SaaS product or website. Not technical, short on time | Report a problem or idea in under 30 seconds, without an account; feel heard; learn when it’s fixed | Widget, proactive prompts, resolution notifications |
+| End user (reporter) | A customer using the host SaaS product or website. Not technical, short on time | Report a problem or idea in under 30 seconds, without an account; feel heard | Widget, proactive prompts |
 | Product triager | PM, designer or support lead who owns the backlog | Fewer, better issues; duplicates merged; clear severity; who is affected and how much revenue they carry | Dashboard inbox, Linear, Slack |
 | Engineer | Picks up the Linear issue | Repro steps, environment, console and network errors, the exact element; no back-and-forth | Linear issue body and attachments; optionally a coding agent over MCP |
-| Workspace admin | Installs and configures the tool | Quick install, Linear OAuth, privacy controls, trigger rules, branding | Dashboard settings, install snippet, SDK |
+| Workspace admin | Installs and configures the tool | Quick install, Linear OAuth, privacy controls, trigger rules | Dashboard settings, install snippet, SDK |
 
 Internal reviewers (designers and QA on staging) are a secondary audience. The same widget serves them through a “team mode” that unlocks element pinning and annotation by default.
 
 ## Core user flows
 
-One flow carries every submission from the user’s first click to the moment they hear it was fixed.
+One flow carries every submission from the user’s first click to an issue in Linear.
 
 ```mermaid
 flowchart TD
@@ -93,18 +92,14 @@ flowchart TD
   F -- match --> G[Customer Request on existing Linear issue]
   F -- new --> H[Otto sets priority, team and labels]
   H --> I[New issue in Linear Triage]
-  G --> J[Issue completed in Linear]
-  I --> J
-  J --> K[Reporter notified in-app or by email]
 ```
 
 Vague reports loop back through AI follow-up questions; duplicates become a Customer Request on the existing issue instead of a new ticket.
 
-Three supporting flows:
+Two supporting flows:
 
 1. **Install.** Admin signs up, creates a project, copies the snippet (or installs the npm package), adds allowed domains, connects Linear and picks a team. A test submission from the onboarding screen lands in Linear before setup is marked complete.
 2. **Proactive prompt.** The SDK detects friction (say, 3 rapid clicks on a disabled Save button plus a failed API call), checks fatigue rules, and shows a small toast near the button. One tap opens the widget with the element, errors and trail already attached.
-3. **Engineer asks for more info.** In Linear, the engineer comments `@reporter which browser?`. The reporter gets an email, replies, and the reply appears as a Linear comment.
 
 ## Functional requirements
 
@@ -116,9 +111,9 @@ The MVP is 38 “Must” requirements across eight areas; each row has an ID Cla
 | --- | --- | --- |
 | W-01 | One-line install: `<script async src="…/widget.js" data-project="pk_…">`. Loads after the host page is interactive | Must (MVP) |
 | W-02 | npm package (`@otto/widget`) with a framework-neutral core plus React and Vue wrappers. API: `init()`, `identify(user, account)`, `setContext(obj)`, `track(event, props)`, `open(opts)`, `close()`, `on(event, cb)` | Must (MVP) |
-| W-03 | Launcher: floating button (position, label, icon configurable), or hidden so the host opens the widget from its own button via `open()` | Must (MVP) |
+| W-03 | Launcher: floating Otto button (position configurable), or hidden so the host opens the widget from its own button via `open()` | Must (MVP) |
 | W-04 | Renders inside Shadow DOM so host CSS and widget CSS never leak into each other | Must (MVP) |
-| W-05 | Theming: brand colour, logo, light and dark mode, inherited font; every string overridable and localisable | Should (v1) |
+| W-05 | ~~Theming per project~~ Dropped 2026-12-23: the widget always looks like Otto (Otto's colours and words, light only, the host's font) | — |
 | W-06 | Feedback types: Bug, Idea, Question, Praise. Choosing one is optional; the AI infers it if skipped | Must (MVP) |
 | W-07 | WCAG 2.2 AA: keyboard operable, screen-reader labels, focus trap and return, respects reduced motion | Must (MVP) |
 | W-08 | Responsive on mobile web (bottom sheet under 640 px). Native iOS and Android SDKs are out of scope for MVP | Must (MVP) |
@@ -191,17 +186,17 @@ Detailed in the Linear integration section.
 | D-01 | Inbox of all submissions with AI summary, type, severity, account, and status (New, Needs info, Sent to Linear, Merged, Ignored); filter, search, bulk actions | Must (MVP) |
 | D-02 | Submission detail: screenshot with annotations, pinned element, console, network, action trail, user and account context, AI draft, Linear link, edit history | Must (MVP) |
 | D-03 | Auto-send: every report that passes AI screening goes straight to Linear, with no approval step. A setting to require approval can be added later | Must (MVP) |
-| D-04 | Settings: install snippet, allowed domains, Linear connection, prompt rules, privacy masks, branding, data retention | Must (MVP) |
+| D-04 | Settings: install snippet, allowed domains, Linear connection, prompt rules, privacy masks, button position, data retention | Must (MVP) |
 | D-05 | Insights: volume over time, top themes, most-affected accounts, prompt response rates, time to resolution | Should (v1) |
 | D-06 | Workspaces, members and roles (Owner, Admin, Member) with sign-in by email link or Google | Must (MVP) |
-| D-07 | Reply to a reporter from the dashboard by email | Should (v1) |
+| D-07 | ~~Reply to a reporter from the dashboard by email~~ Dropped 2026-12-23: Otto never writes back to reporters | — |
 
 ### Notifications (N)
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
 | N-01 | Slack: post high-severity submissions as they arrive, plus a daily digest | Should (v1) |
-| N-02 | Tell reporters when a linked Linear issue is completed: in-app toast on their next visit, and email if known | Must (MVP) |
+| N-02 | ~~Tell reporters when a linked Linear issue is completed~~ Dropped 2026-12-23: Otto never writes back to reporters | — |
 | N-03 | Confirm receipt in the widget, with a short reference and what happens next | Must (MVP) |
 
 ### Developer and agent access (M)
@@ -244,9 +239,8 @@ Linear is the system of record: every actionable submission ends up as either a 
 ### Two-way sync
 
 - Subscribe to Linear webhooks for `Issue`, `Comment`, `CustomerNeed` and `Attachment`; verify the signature on every delivery.
-- Issue state changes update every linked submission. Completed triggers the reporter notification (N-02); Canceled or Duplicate is shown to the triager, and reporters are told only if the admin opts in.
+- Issue state changes update every linked submission. Reporters are never told (N-02 dropped).
 - If someone in Linear marks our issue as a duplicate of another, move all linked submissions and Customer Requests to the canonical issue.
-- A Linear comment that starts with `@reporter` (configurable) is sent to the reporter by email, and their reply comes back as a Linear comment. This lets engineers ask for more info without leaving Linear.
 - Nightly reconciliation job catches missed webhooks.
 
 ### Customers
@@ -327,10 +321,9 @@ flowchart LR
   WK -- AI calls --> AI[AI models: Claude, embeddings]
   WK -- create, merge --> LIN[Linear]
   LIN -- webhooks --> API
-  WK -- notify --> EM[Email via Resend]
 ```
 
-The worker is the only part that calls AI models and creates or merges Linear issues; Linear’s webhooks come back through the ingest API, so status changes reach reporters without polling.
+The worker is the only part that calls AI models and creates or merges Linear issues; Linear’s webhooks come back through the ingest API, so status changes reach the dashboard without polling.
 
 ### Suggested stack
 
@@ -345,7 +338,7 @@ The worker is the only part that calls AI models and creates or merges Linear is
 | File storage | S3-compatible (Cloudflare R2) with signed URLs | Cheap screenshots and recordings |
 | Auth | Better Auth or Clerk (email link, Google) | Workspaces and roles out of the box |
 | AI | Anthropic API (Sonnet, Haiku), an embedding model, Whisper-class transcription | See AI pipeline |
-| Email | Resend | Reporter notifications and replies |
+| Email | Resend | Dashboard sign-in links (never to reporters) |
 | Testing | Vitest, Playwright (widget on a sample host app), eval set for AI |  |
 
 ### Core entities
@@ -373,7 +366,7 @@ Ship in three phases, each gated by real use: the MVP proves the capture-to-Line
 
 | Phase | Timing (suggested) | Scope | Gate to next phase |
 | --- | --- | --- | --- |
-| MVP: the loop | Weeks 1 to 6 | Widget and context capture; AI drafts and dedupe; Linear issues and Customer Requests; core friction prompts; notify reporters | Live on AUX's own site for two weeks with success metrics on track |
+| MVP: the loop | Weeks 1 to 6 | Widget and context capture; AI drafts and dedupe; Linear issues and Customer Requests; core friction prompts | Live on AUX's own site for two weeks with success metrics on track |
 | v1: proactive | Weeks 7 to 12 | Annotation and voice notes; moment-based prompts; known-issue suggestions; routing, Slack, insights | Three pilot products in production |
 | v2: reach | After pilots | Chrome extension; screen recording; MCP server for coding agents; native SDKs; Jira and GitHub |  |
 
@@ -401,7 +394,7 @@ This section is written to be pasted into the repo’s `CLAUDE.md`, so each sess
 5. Dashboard: auth, workspace and project setup, install snippet, inbox and submission detail.
 6. Linear: OAuth, issue creation with attachments, Customer Requests, webhooks, reconciliation job.
 7. Live AI follow-up in the widget (P-07), then friction detection and micro-prompts with guardrails (P-01, P-03, P-05, P-06).
-8. Reporter notifications (N-02, N-03), then hardening: bundle budget, Lighthouse, accessibility audit.
+8. Hardening: bundle budget, Lighthouse, accessibility audit. (Reporter notifications, N-02, dropped 2026-12-23.)
 
 **Rules for every session:**
 

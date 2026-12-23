@@ -64,6 +64,13 @@
       "when": 1797948537995,
       "tag": "0008_friction_issues",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798009690849,
+      "tag": "0009_drop_notifications",
+      "breakpoints": true
     }
   ]
 }

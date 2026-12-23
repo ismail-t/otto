@@ -5,7 +5,7 @@ import { parseUserAgent } from '../src/ui/env';
 import { shadowSafe } from '../src/ui/index';
 import { MASK_FILL, maskClone } from '../src/ui/screenshot';
 import { createStrings, joinList } from '../src/ui/strings';
-import { accentTokens, contrast, PALETTE } from '../src/ui/theme';
+import { ACCENT, contrast, PALETTE } from '../src/ui/theme';
 
 const MASK = '[data-private],.billing-details';
 
@@ -129,7 +129,7 @@ describe('environment (C-04)', () => {
   });
 });
 
-describe('palette and brand colour (W-07: WCAG 2.2 AA)', () => {
+describe('palette (W-07: WCAG 2.2 AA)', () => {
   {
     const p = PALETTE;
     it('text is at least 4.5:1 and field borders at least 3:1', () => {
@@ -148,28 +148,20 @@ describe('palette and brand colour (W-07: WCAG 2.2 AA)', () => {
     expect(contrast(PALETTE.fg, '#F2F5F3')).toBeGreaterThanOrEqual(4.5); // hover
   });
 
-  it.each(['#17785A', '#2B59C3', '#C2410C', '#7C3AED', '#FACC15', '#FFFFFF', '#000000', '#0EA5E9'])(
-    'fits brand colour %s safely',
-    (brand) => {
-      const t = accentTokens(brand);
-      const panel = PALETTE.panel;
-      expect(contrast(t.onAccent, t.accent)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(t.accentText, panel)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(t.ring, panel)).toBeGreaterThanOrEqual(3);
-    },
-  );
-
-  it('falls back to Otto green for invalid colours', () => {
-    expect(accentTokens('red; background: url(x)').accent).toBe('#17785A');
-    expect(accentTokens('#abc').accent).toBe('#AABBCC');
+  it('Otto green is readable as a fill, as text and as a focus ring', () => {
+    const panel = PALETTE.panel;
+    expect(contrast(ACCENT.onAccent, ACCENT.accent)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(ACCENT.accentText, panel)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(ACCENT.ring, panel)).toBeGreaterThanOrEqual(3);
   });
 });
 
-describe('strings (W-05)', () => {
-  it('fills holes and accepts overrides', () => {
-    const t = createStrings({ send: 'Envoyer à {project}' });
-    expect(t('send', { project: 'Northwind' })).toBe('Envoyer à Northwind');
-    expect(t('dialogLabel', { project: 'Northwind' })).toBe('Send feedback to Northwind');
+describe('strings', () => {
+  it('fills holes and never names the project', () => {
+    const t = createStrings();
+    expect(t('more', { n: 3 })).toBe('3 more');
+    expect(t('send')).toBe('Send');
+    expect(t('dialogLabel')).toBe('Send feedback');
     expect(joinList(['a', 'b', 'c'])).toBe('a, b and c');
   });
 });

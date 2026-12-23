@@ -32,7 +32,6 @@ beforeEach(() => {
     branding: {},
     maskSelectors: ['.billing'],
     screenshots: true,
-    projectName: 'AUX',
   });
   localStorage.clear();
   resetErrorReporting();
@@ -56,20 +55,19 @@ describe('createOtto', () => {
     expect(loadUi).toHaveBeenCalledOnce();
     expect(controller.open).toHaveBeenCalledWith({ type: 'bug' });
     expect(getCore()?.maskSelector).toBe('[data-private],.billing');
-    expect(getCore()?.config.projectName).toBe('AUX');
   });
 
   it('uses project settings for the launcher, and init options over them', async () => {
     configResponse({
-      branding: { launcher: { label: 'Help us', position: 'bottom-left' } },
+      // An old config with a label: Otto's button always says "Feedback".
+      branding: { launcher: { label: 'Help us', position: 'bottom-left' } } as never,
       maskSelectors: [],
       screenshots: true,
-      projectName: 'AUX',
     });
     const a = setup();
     a.otto.init({ projectKey: 'pk_test_abc' });
     await settle();
-    expect(launcher()?.textContent).toBe('Help us');
+    expect(launcher()?.textContent).toBe('Feedback');
     expect(launcher()?.dataset.pos).toBe('left');
     document.body.innerHTML = '';
 

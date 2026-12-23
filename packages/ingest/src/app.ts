@@ -230,17 +230,19 @@ export function createIngestApp(deps: IngestDeps) {
     }
   });
 
-  // What the widget needs to render: branding, masks, screenshot setting.
+  // What the widget needs: where the button goes, masks, screenshot setting.
+  // The widget always looks like Otto, so no project name, colour or wording.
   // Public data only. Browsers and CDNs may cache it for a minute, so a
   // settings change reaches pages within about a minute.
   app.get('/v1/config', requireProject({ queryKey: true }), (c) => {
     const project = c.get('project');
-    const { displayName, brandColor, launcher, strings } = project.branding;
+    const launcher = project.branding.launcher;
     const config: WidgetConfig = {
-      branding: { brandColor, launcher, strings },
+      branding: launcher
+        ? { launcher: { position: launcher.position, hidden: launcher.hidden } }
+        : {},
       maskSelectors: project.privacyMasks.selectors ?? [],
       screenshots: project.privacyMasks.screenshots !== false,
-      projectName: displayName?.trim() || project.name,
       // P-07: always on wherever the follow-up service is wired in.
       followups: Boolean(deps.followup),
       prompts: widgetPrompts(project),

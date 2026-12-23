@@ -160,41 +160,5 @@ export async function seed(db: Database, options: { region?: string } = {}): Pro
         },
       ])
       .onConflictDoNothing();
-
-    await tx
-      .insert(t.notifications)
-      .values([
-        {
-          id: d.notificationId(1),
-          workspaceId: d.ids.aux,
-          reporterId: d.reporterId(1),
-          submissionId: d.submissionId(1),
-          channel: 'in_app' as const,
-          kind: 'receipt' as const,
-          status: 'seen' as const,
-          sentAt: d.at(3),
-        },
-        {
-          id: d.notificationId(2),
-          workspaceId: d.ids.aux,
-          reporterId: d.reporterId(1),
-          submissionId: d.submissionId(1),
-          channel: 'email' as const,
-          kind: 'resolved' as const,
-          status: 'sent' as const,
-          providerMessageId: 'seed_resend_0001',
-          sentAt: d.at(48.1),
-        },
-        {
-          id: d.notificationId(3),
-          workspaceId: d.ids.aux,
-          reporterId: d.reporterId(2),
-          submissionId: d.submissionId(2),
-          channel: 'in_app' as const,
-          kind: 'resolved' as const,
-          status: 'pending' as const,
-        },
-      ])
-      .onConflictDoNothing();
   });
 }

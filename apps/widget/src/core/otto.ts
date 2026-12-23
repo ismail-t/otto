@@ -29,7 +29,6 @@ const DEFAULT_CONFIG: WidgetConfig = {
   branding: {},
   maskSelectors: [],
   screenshots: true,
-  projectName: '',
   followups: false,
 };
 const CONFIG_TIMEOUT_MS = 4000;
@@ -199,10 +198,7 @@ export function createOtto(opts: CreateOttoOptions): OttoApi {
               maskSelector = buildMaskSelector(loaded.maskSelectors);
               const launcherOptions = { ...loaded.branding.launcher, ...init.launcher };
               if (!launcherOptions.hidden && shell) {
-                launcher = createLauncher(shell.root, {
-                  label: launcherOptions.label?.slice(0, 40) || 'Feedback',
-                  position: launcherOptions.position ?? 'bottom-right',
-                });
+                launcher = createLauncher(shell.root, launcherOptions.position ?? 'bottom-right');
                 const prefetch = () => void loadModule().catch(() => {});
                 launcher.addEventListener('pointerenter', prefetch, { once: true });
                 launcher.addEventListener('focus', prefetch, { once: true });

@@ -191,13 +191,14 @@ describe('dashboard data', () => {
       });
     });
 
-    it('creates a project with a live key and keeps branding it does not edit', async () => {
+    it('creates a project with a live key and drops old names, colours and wording on save', async () => {
       const id = await createProject(h.db, seedIds.aux, 'Client site');
       const created = await getProject(h.db, seedIds.aux, id);
       expect(created?.publicKey).toMatch(/^pk_live_/);
       await h.db
         .update(projects)
-        .set({ branding: { strings: { send: 'Go' }, launcher: { label: 'Help' } } })
+        // Saved before Otto always looked like Otto (2026-12-23).
+        .set({ branding: { strings: { send: 'Go' }, launcher: { label: 'Help' } } as never })
         .where(eq(projects.id, id));
 
       expect(
@@ -205,15 +206,11 @@ describe('dashboard data', () => {
           name: 'Client site',
           allowedDomains: ['https://client.example'],
           privacyMasks: { selectors: ['.secret'], screenshots: false },
-          branding: { displayName: 'Client', launcher: { position: 'bottom-left' } },
+          branding: { launcher: { position: 'bottom-left', hidden: false } },
         }),
       ).toBe(true);
       const saved = await getProject(h.db, seedIds.aux, id);
-      expect(saved?.branding).toEqual({
-        strings: { send: 'Go' },
-        displayName: 'Client',
-        launcher: { label: 'Help', position: 'bottom-left' },
-      });
+      expect(saved?.branding).toEqual({ launcher: { position: 'bottom-left', hidden: false } });
       expect(saved?.privacyMasks).toEqual({ selectors: ['.secret'], screenshots: false });
 
       // The same project can't be reached through another workspace.

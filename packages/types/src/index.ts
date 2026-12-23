@@ -211,22 +211,6 @@ export function matchesPattern(url: string, pattern: string): boolean {
 export const matchesAny = (url: string, patterns: readonly string[]) =>
   patterns.some((p) => matchesPattern(url, p));
 
-export const NOTIFICATION_CHANNELS = ['in_app', 'email'] as const;
-export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
-
-export const NOTIFICATION_KINDS = [
-  /** N-03 */
-  'receipt',
-  /** N-02 */
-  'resolved',
-  /** An `@reporter` question from a Linear comment. */
-  'reporter_question',
-] as const;
-export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
-
-export const NOTIFICATION_STATUSES = ['pending', 'sent', 'seen', 'failed'] as const;
-export type NotificationStatus = (typeof NOTIFICATION_STATUSES)[number];
-
 export const ACTOR_TYPES = ['user', 'system', 'linear'] as const;
 export type ActorType = (typeof ACTOR_TYPES)[number];
 
@@ -333,12 +317,10 @@ export interface ApiError {
 
 /** Response to `GET /v1/config`: what the widget needs to render and capture. */
 export interface WidgetConfig {
-  branding: Pick<Branding, 'brandColor' | 'launcher' | 'strings'>;
+  branding: Branding;
   /** Project privacy masks, added to the built-in ones (inputs, passwords, `data-private`). */
   maskSelectors: string[];
   screenshots: boolean;
-  /** Shown in the panel ("for …", "Send to …"): the display name, else the project name. */
-  projectName: string;
   /** P-07: ask follow-up questions when feedback is vague. */
   followups: boolean;
   /** P-03, P-05, P-06. Always sent by the API; missing only when it could not be reached. */
@@ -536,10 +518,6 @@ export interface Followup {
 // ---------------------------------------------------------------------------
 
 export interface WorkspaceSettings {
-  /** Tell reporters when their issue is canceled or marked duplicate. */
-  notifyOnCanceled?: boolean;
-  /** Prefix that turns a Linear comment into a question to the reporter. */
-  reporterMentionPrefix?: string;
   /** BCP 47 language that reports are translated into (A-08). Default `en`. */
   language?: string;
   /** Similarity thresholds for duplicate detection (A-04). Defaults 0.90 and 0.75. */
@@ -552,21 +530,16 @@ export interface WorkspaceSettings {
   priority?: { manyReports?: number; highMrrMinor?: number };
 }
 
-/** W-03, W-05 */
+/**
+ * W-03. The widget always looks like Otto (decided 2026-12-23): no project
+ * name, colour, logo or wording of its own. A project only places or hides
+ * the button. Older stored settings may hold more fields; they are ignored.
+ */
 export interface Branding {
-  /**
-   * Name people see in the widget ("Feedback for …", "Send to …"). Falls back
-   * to the project name, which is an internal label.
-   */
-  displayName?: string;
-  brandColor?: string;
-  logoKey?: string;
   launcher?: {
     position?: 'bottom-right' | 'bottom-left';
-    label?: string;
     hidden?: boolean;
   };
-  strings?: Record<string, string>;
 }
 
 /** Masked in screenshots and never captured in the trail. */

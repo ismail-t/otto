@@ -12,7 +12,7 @@ function get(app: Awaited<ReturnType<typeof setup>>['app'], path: string, origin
 }
 
 describe('GET /v1/config', () => {
-  it('returns branding, masks and the screenshot setting for the key in the query', async () => {
+  it('returns the button, masks and the screenshot setting for the key in the query', async () => {
     const s = await setup();
     const res = await get(s.app, `/v1/config?key=${KEY}`);
     expect(res.status).toBe(200);
@@ -23,7 +23,6 @@ describe('GET /v1/config', () => {
       branding: {},
       maskSelectors: ['[data-private]', '.billing-details'],
       screenshots: true,
-      projectName: 'AUX', // The display name, not the internal project name.
       followups: false, // No follow-up service in this app.
       prompts: {
         rules: [expect.objectContaining({ question: 'Something not working here?' })],
@@ -35,28 +34,30 @@ describe('GET /v1/config', () => {
     });
   });
 
-  it('honours project settings and never leaks private project fields', async () => {
+  it('sends the button settings only: Otto never takes a project name, colour or wording', async () => {
     const s = await setup();
     await s.db
       .update(projects)
       .set({
+        // Settings saved before 2026-12-23 may still hold these.
         branding: {
-          displayName: '   ',
+          displayName: 'Client',
           brandColor: '#2B59C3',
-          launcher: { label: 'Help us', position: 'bottom-left' },
-        },
+          strings: { send: 'Go' },
+          launcher: { label: 'Help us', position: 'bottom-left', hidden: false },
+        } as never,
         privacyMasks: { selectors: ['.secret'], screenshots: false },
       })
       .where(eq(projects.id, seedIds.auxWebsite));
     const res = await get(s.app, `/v1/config?key=${KEY}`);
     const body = (await res.json()) as WidgetConfig;
-    expect(body.projectName).toBe('AUX website'); // Blank display name: the project name.
-    expect(body.branding.brandColor).toBe('#2B59C3');
-    expect(body.branding.launcher?.label).toBe('Help us');
+    expect(body.branding).toEqual({ launcher: { position: 'bottom-left', hidden: false } });
     expect(body.screenshots).toBe(false);
     expect(body.maskSelectors).toEqual(['.secret']);
     const text = JSON.stringify(body);
-    expect(text).not.toContain('localhost');
+    for (const leak of ['Client', '#2B59C3', 'Go', 'Help us', 'AUX website', 'localhost']) {
+      expect(text).not.toContain(leak);
+    }
     expect(text).not.toContain(seedIds.auxWebsite);
   });
 

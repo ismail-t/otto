@@ -140,7 +140,7 @@ describe('loading the watcher', () => {
   it('loads only when the project has prompts on, a few seconds after the page', async () => {
     vi.useFakeTimers();
     try {
-      const on = start({ projectName: 'AUX', prompts: cfg() });
+      const on = start({ prompts: cfg() });
       await vi.advanceTimersByTimeAsync(2000);
       expect(on.loadWatch).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(1500);
@@ -148,7 +148,7 @@ describe('loading the watcher', () => {
       expect(on.watch).toHaveBeenCalledOnce();
       document.body.innerHTML = '';
 
-      const off = start({ projectName: 'AUX' });
+      const off = start({});
       await vi.advanceTimersByTimeAsync(5000);
       expect(off.loadWatch).not.toHaveBeenCalled();
     } finally {

@@ -13,7 +13,6 @@ export interface LauncherOptions {
   /** Hide the floating button; open the widget from your own button with `Otto.open()`. */
   hidden?: boolean;
   position?: 'bottom-right' | 'bottom-left';
-  label?: string;
 }
 
 export interface InitOptions {
