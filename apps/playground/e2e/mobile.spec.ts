@@ -25,6 +25,6 @@ test('under 640 px the panel is a bottom sheet (W-08)', async ({ page, request }
   await expect(panel(page).getByRole('heading', { name: /Sent/ })).toBeVisible();
   expect((await latest(request)).evidence.env).toMatchObject({ os: 'Android' });
 
-  await panel(page).getByRole('button', { name: 'Done' }).click();
+  await panel(page).getByRole('button', { name: 'Close' }).click();
   await expect(panel(page)).toBeHidden();
 });

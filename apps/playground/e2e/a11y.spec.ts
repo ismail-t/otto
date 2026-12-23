@@ -81,8 +81,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     expect((await scan()).violations).toEqual([]);
     await openPanel(page);
-    await panel(page).getByRole('button', { name: 'Question' }).click();
-    await panel(page).getByRole('button', { name: 'See exactly what is sent' }).click();
+    await panel(page).getByRole('button', { name: "See what's sent" }).click();
     await sendButton(page).click(); // Empty: shows the field error.
     await expect(panel(page).getByText('Write a few words first.')).toBeVisible();
     expect((await scan()).violations).toEqual([]);
@@ -90,6 +89,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await message(page).fill('Is there a way to export to Excel?');
     await sendButton(page).click();
     await expect(panel(page).getByRole('heading', { name: /Sent/ })).toBeVisible();
+    expect((await scan()).violations).toEqual([]);
+
+    await panel(page).getByRole('button', { name: 'Your feedback' }).click();
+    await expect(panel(page).getByRole('heading', { name: 'Your feedback' })).toBeFocused();
     expect((await scan()).violations).toEqual([]);
   });
 }

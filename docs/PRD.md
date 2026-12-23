@@ -114,10 +114,10 @@ The MVP is 38 “Must” requirements across eight areas; each row has an ID Cla
 | W-03 | Launcher: floating Otto button (position configurable), or hidden so the host opens the widget from its own button via `open()` | Must (MVP) |
 | W-04 | Renders inside Shadow DOM so host CSS and widget CSS never leak into each other | Must (MVP) |
 | W-05 | ~~Theming per project~~ Dropped 2026-12-23: the widget always looks like Otto (Otto's colours and words, light only, the host's font) | — |
-| W-06 | Feedback types: Bug, Idea, Question, Praise. Choosing one is optional; the AI infers it if skipped | Must (MVP) |
+| W-06 | Feedback types: Bug, Idea, Question, Praise. The AI infers the type; the widget has no type buttons (2026-12-23), but the host can pass one to `open()` | Must (MVP) |
 | W-07 | WCAG 2.2 AA: keyboard operable, screen-reader labels, focus trap and return, respects reduced motion | Must (MVP) |
 | W-08 | Responsive on mobile web (bottom sheet under 640 px). Native iOS and Android SDKs are out of scope for MVP | Must (MVP) |
-| W-09 | Works without sign-in. Anonymous by default; `identify()` links a user when the host provides one; optional email field for anonymous users | Must (MVP) |
+| W-09 | Works without sign-in. Anonymous by default; `identify()` links a user when the host provides one. No email field (2026-12-23). People can see what they sent from this browser under "Your feedback" | Must (MVP) |
 | W-10 | Chrome extension for team mode: review any site (staging, localhost) with no install | Could (v2) |
 
 ### Capture (C)
