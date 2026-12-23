@@ -3,8 +3,10 @@ import { redactText } from '@otto/redact';
 import { redactSubmission } from '@otto/redact/evidence';
 import { type Storage, StorageNotConfiguredError } from '@otto/storage';
 import {
+  type FollowupAsk,
   type FollowupRequest,
   type FollowupResponse,
+  type KnownIssueMatch,
   PUBLIC_KEY_HEADER,
   type SubmissionReceipt,
   type UploadContentType,
@@ -54,11 +56,13 @@ export interface IngestDeps {
    */
   onSubmissionCreated?: (event: SubmissionCreatedEvent) => Promise<void> | void;
   /**
-   * P-07: questions to ask before a draft is sent. Gets the draft already
-   * redacted; must redact again before any model call. Without it, the
-   * widget never asks.
+   * P-07 and "Others reported this too": checked when the person presses
+   * Send. Gets the draft already redacted; must redact again before any model
+   * call. Without it, the widget never asks.
    */
-  followup?: (args: FollowupArgs) => Promise<string[]>;
+  followup?: (
+    args: FollowupArgs,
+  ) => Promise<{ ask: FollowupAsk | null; match: KnownIssueMatch | null }>;
 }
 
 export interface FollowupArgs {
@@ -385,7 +389,7 @@ export function createIngestApp(deps: IngestDeps) {
 
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        const questions = await Promise.race([
+        const checked = await Promise.race([
           deps.followup({
             workspaceId: project.workspaceId,
             projectId: project.id,
@@ -398,8 +402,17 @@ export function createIngestApp(deps: IngestDeps) {
             );
           }),
         ]);
-        logger.info('followup_checked', { projectId: project.id, questions: questions.length });
-        return c.json({ questions } satisfies FollowupResponse);
+        const response: FollowupResponse = {
+          questions: checked.ask ? [checked.ask.question] : [],
+          ...(checked.ask ? { ask: checked.ask } : {}),
+          ...(checked.match ? { match: checked.match } : {}),
+        };
+        logger.info('followup_checked', {
+          projectId: project.id,
+          questions: response.questions.length,
+          match: Boolean(checked.match),
+        });
+        return c.json(response);
       } catch (err) {
         logger.warn('followup_failed', { projectId: project.id, ...errorFields(err) });
         return c.json(none);

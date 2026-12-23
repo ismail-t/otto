@@ -1,5 +1,5 @@
 import { EMBEDDING_DIMENSIONS } from '@otto/db';
-import type { AiTask } from '@otto/types';
+import type { AiTask, TrailAction } from '@otto/types';
 import {
   AiInvalidOutputError,
   type CompleteRequest,
@@ -46,6 +46,12 @@ function fakeUnderstand(request: CompleteRequest<unknown>): UnderstandOutput {
     severityReasons: errors ? 'Errors were captured with the report.' : 'No errors were captured.',
     title: sentence,
     summary: sentence,
+    // Words only, so the fake never shows anything that looks personal.
+    publicTitle:
+      sentence
+        .replace(/[^\p{L}\s'-]/gu, '')
+        .replace(/\s+/g, ' ')
+        .trim() || null,
     steps: [
       ...report.trail.slice(-5).map((_, i, all) => ({
         text: `Repeat action ${report.trail.length - all.length + i + 1}`,
@@ -63,16 +69,23 @@ function fakeUnderstand(request: CompleteRequest<unknown>): UnderstandOutput {
 
 /**
  * Short feedback with no errors captured counts as vague, so local dev and
- * tests can see the questions: "It's broken" asks, a full sentence does not.
+ * tests can see the question: "It's broken" asks, a full sentence does not.
+ * The question uses the last click, the way the real model is told to.
  */
 function fakeFollowup(request: CompleteRequest<unknown>): FollowupOutput {
-  const report = request.input as Pick<ReportInput, 'text' | 'console' | 'network'>;
+  const report = request.input as Pick<ReportInput, 'text' | 'console' | 'network' | 'trail'>;
   const words = report.text.trim().split(/\s+/).filter(Boolean).length;
   const errors = report.console.length + report.network.length;
-  if (words >= 8 || errors) return { actionability: 0.8, questions: [] };
+  if (words >= 8 || errors) return { actionability: 0.8, question: null, choices: [] };
+  const last = [...(report.trail ?? [])]
+    .reverse()
+    .find((a): a is Extract<TrailAction, { kind: 'click' }> => a.kind === 'click' && !!a.text);
   return {
     actionability: 0.3,
-    questions: ['What were you trying to do?', 'What did you expect to happen instead?'],
+    question: last?.text
+      ? `You clicked "${last.text}". What happened next?`
+      : 'What were you trying to do?',
+    choices: last?.text ? ['Nothing happened', 'An error showed', 'Something else'] : [],
   };
 }
 

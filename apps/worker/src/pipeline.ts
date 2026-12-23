@@ -15,6 +15,7 @@ import {
   type Database,
   inWorkspace,
   linearIssues,
+  linearLinks,
   submissionEvents,
   submissions,
 } from '@otto/db';
@@ -165,6 +166,7 @@ export async function understandStage(
         promptVersion: UNDERSTAND_PROMPT_VERSION,
         title: u.title,
         summary: u.summary,
+        publicTitle: u.publicTitle,
         reproSteps: u.steps,
         expected: u.expected,
         actual: u.actual,
@@ -307,6 +309,41 @@ export async function findCandidates(
     .slice(0, CANDIDATES);
 }
 
+/**
+ * The person's answer to "Others reported this too", if they gave one and the
+ * issue is still open. Null otherwise, and the usual duplicate check decides.
+ */
+async function knownIssueAnswer(db: Database, ids: SubmissionIds) {
+  const [row] = await db
+    .select({
+      same: submissions.knownIssueSame,
+      linearIssueId: linearIssues.linearIssueId,
+      stateType: linearIssues.stateType,
+    })
+    .from(submissions)
+    .innerJoin(
+      linearIssues,
+      and(
+        eq(linearIssues.workspaceId, submissions.workspaceId),
+        eq(linearIssues.id, submissions.knownIssueId),
+      ),
+    )
+    .where(inWorkspace(submissions, ids.workspaceId, eq(submissions.id, ids.submissionId)));
+  if (!row || row.same === null) return null;
+  if (row.same && ['completed', 'canceled'].includes(row.stateType)) return null;
+  const linked = await db
+    .select({ id: linearLinks.submissionId })
+    .from(linearLinks)
+    .where(
+      inWorkspace(linearLinks, ids.workspaceId, eq(linearLinks.linearIssueId, row.linearIssueId)),
+    );
+  return {
+    same: row.same,
+    linearIssueId: row.linearIssueId,
+    submissionIds: linked.map((l) => l.id),
+  };
+}
+
 /** How many reports describe this problem, this one included. */
 async function reportCount(
   db: Database,
@@ -379,8 +416,31 @@ export async function dedupeStage(deps: WorkerDeps, ids: SubmissionIds, step: St
     }
     if (!vector) return { decision: 'new' as const, similarity: null };
 
+    // "Others reported this too": the person's own answer beats the model's.
+    const answer = await knownIssueAnswer(db, ids);
+    if (answer?.same) {
+      await db
+        .update(aiResults)
+        .set({
+          duplicateDecision: 'merge',
+          duplicateOfSubmissionId: null,
+          duplicateOfLinearIssueId: answer.linearIssueId,
+          similarity: null,
+          duplicateVerdict: 'same',
+        })
+        .where(inWorkspace(aiResults, ids.workspaceId, eq(aiResults.id, result.id)));
+      return { decision: 'merge' as const, similarity: null };
+    }
+
     const thresholds = thresholdsFrom(settings);
-    const candidates = await findCandidates(db, ids, vector);
+    // "No, it's different": never that issue, nor the feedback already on it.
+    const candidates = (await findCandidates(db, ids, vector)).filter(
+      (c) =>
+        !answer ||
+        (c.kind === 'linear_issue'
+          ? c.id !== answer.linearIssueId
+          : !answer.submissionIds.includes(c.id)),
+    );
     const judged = await judgeCandidates(
       deps.ai,
       ctx,

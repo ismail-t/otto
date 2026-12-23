@@ -4,6 +4,9 @@ import {
   FEEDBACK_TYPES,
   type FeedbackType,
   FOLLOWUP_LIMITS,
+  type FollowupAsk,
+  type KnownIssueAnswer,
+  type KnownIssueMatch,
   type NetworkEntry,
   type SubmissionReceipt,
   type TrailAction,
@@ -11,7 +14,7 @@ import {
 import type { TargetedEvent, TargetedKeyboardEvent } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Buffers, Core, Identity, OpenOptions, PromptToast } from '../core/types';
-import { ApiFailure, askFollowups, submit, uploadScreenshot } from './api';
+import { ApiFailure, checkDraft, submit, uploadScreenshot } from './api';
 import { describeElement, type Pinned } from './element';
 import { collectEnv } from './env';
 import { ago, remember, sentBy } from './history';
@@ -140,15 +143,21 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
   /** "Your feedback": the list of what they sent from this device. */
   const [listing, setListing] = useState(false);
   const [evidence, setEvidence] = useState<Evidence | null>(null);
-  /** P-07: questions from the AI, shown once before sending. */
-  const [questions, setQuestions] = useState<string[]>([]);
+  /** P-07: one question from the AI, shown once before sending. */
+  const [ask, setAsk] = useState<FollowupAsk | null>(null);
+  const [answer, setAnswer] = useState('');
+  /** An open issue that looks like the same problem: "Others reported this too". */
+  const [match, setMatch] = useState<KnownIssueMatch | null>(null);
+  const known = useRef<KnownIssueAnswer | null>(null);
+  /** The question, kept while they answer the match first. */
+  const later = useRef<FollowupAsk | null>(null);
   /** P-03: the proactive prompt on screen, and where to put it. */
   const [toast, setToast] = useState<{ prompt: PromptToast; rect: DOMRect | null } | null>(null);
   /** Set when the panel was opened from a prompt: the feedback answers it. */
   const fromPrompt = useRef<string | null>(null);
-  const [answers, setAnswers] = useState<string[]>([]);
   const asked = useRef(false);
-  const firstAnswer = useRef<HTMLTextAreaElement>(null);
+  const firstAnswer = useRef<HTMLButtonElement | HTMLTextAreaElement>(null);
+  const matchYes = useRef<HTMLButtonElement>(null);
 
   const clientId = useRef(newClientId());
   const returnTo = useRef<HTMLElement | null>(null);
@@ -161,7 +170,7 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
   const sentHeading = useRef<HTMLHeadingElement>(null);
   const pickCancel = useRef<HTMLButtonElement>(null);
   const focusNext = useRef<
-    'text' | 'unpin' | 'point' | 'sent' | 'cancel' | 'followup' | 'list' | null
+    'text' | 'unpin' | 'point' | 'sent' | 'cancel' | 'followup' | 'match' | 'list' | null
   >(null);
   const listHeading = useRef<HTMLHeadingElement>(null);
   /** Set once the person uses the keyboard on the confirmation, so it stays until they close it. */
@@ -261,8 +270,11 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
     setError(null);
     setInvalid({});
     setReceipt(null);
-    setQuestions([]);
-    setAnswers([]);
+    setAsk(null);
+    setAnswer('');
+    setMatch(null);
+    known.current = null;
+    later.current = null;
     asked.current = false;
     fromPrompt.current = null;
     clientId.current = newClientId();
@@ -290,6 +302,7 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
       sent: sentHeading.current,
       cancel: pickCancel.current,
       followup: firstAnswer.current,
+      match: matchYes.current,
       list: listHeading.current,
     }[which];
     if (el) {
@@ -455,7 +468,8 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
       : { left: `${left}px`, bottom: `${Math.max(innerHeight - r.top + 10, 16)}px` };
   };
 
-  const send = async (skip = false) => {
+  /** `reply` answers the follow-up: a tapped choice, or '' to skip it. */
+  const send = async (reply?: string) => {
     if (step === 'sending') return;
     const body = text.trim();
     setInvalid({ text: !body });
@@ -465,10 +479,10 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
     setError(null);
     setStep('sending');
 
-    // P-07: one round of questions, only when the AI finds the feedback vague.
+    // P-07 and "Others reported this too": one check, only before the first send.
     if (core.config.followups && !asked.current) {
       asked.current = true;
-      const asks = await askFollowups(core, {
+      const check = await checkDraft(core, {
         text: body,
         ...(type ? { type } : {}),
         evidence: {
@@ -479,19 +493,20 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
           ...(pinned ? { element: pinned.info } : {}),
         },
       });
-      if (asks.length) {
-        setQuestions(asks);
-        setAnswers(asks.map(() => ''));
+      if (check.match || check.ask) {
+        later.current = check.ask;
+        if (check.match) setMatch(check.match);
+        else setAsk(check.ask);
         setStep('compose');
-        focusNext.current = 'followup';
+        focusNext.current = check.match ? 'match' : 'followup';
         return;
       }
     }
 
-    const followups = questions.map((question, i) => {
-      const answer = skip ? '' : (answers[i] ?? '').trim();
-      return answer ? { question, answer } : { question };
-    });
+    const said = (reply ?? answer).trim();
+    const followups = ask
+      ? [said ? { question: ask.question, answer: said } : { question: ask.question }]
+      : [];
     try {
       let screenshotKey: string | undefined;
       if (shot?.status === 'ready') {
@@ -517,6 +532,7 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
         },
         ...(screenshotKey ? { screenshotKey } : {}),
         ...(followups.length ? { followups } : {}),
+        ...(known.current ? { knownIssue: known.current } : {}),
       });
       setReceipt(result);
       remember(core.projectKey, { ref: result.ref, text: body, at: Date.now(), who: whoFor(id) });
@@ -548,13 +564,30 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
     send().catch((err: unknown) => core.report('ui.submit', err));
   };
 
-  const skipFollowups = act('ui.followup.skip', () => {
-    send(true).catch((err: unknown) => core.report('ui.submit', err));
-  });
+  const reply = (value: string) =>
+    act('ui.followup.reply', () => {
+      send(value).catch((err: unknown) => core.report('ui.submit', err));
+    });
+
+  /** "Yes, that's it" joins the issue and sends; "No" goes on to the question, if any. */
+  const answerMatch = (same: boolean) =>
+    act('ui.match', () => {
+      if (!match) return;
+      known.current = { id: match.id, same };
+      setMatch(null);
+      if (!same && later.current) {
+        setAsk(later.current);
+        focusNext.current = 'followup';
+        return;
+      }
+      send('').catch((err: unknown) => core.report('ui.submit', err));
+    });
 
   const backToCompose = act('ui.followup.back', () => {
-    setQuestions([]);
-    setAnswers([]);
+    setAsk(null);
+    setAnswer('');
+    setMatch(null);
+    known.current = null;
     setError(null);
     focusNext.current = 'text';
   });
@@ -636,6 +669,16 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
       } ${step === 'sending' ? 'opacity-70' : ''}`}
     >
       {step === 'sending' ? t('sending') : error ? t('retry') : t('send')}
+    </button>
+  );
+
+  const backLink = (
+    <button
+      type="button"
+      onClick={backToCompose}
+      class="min-h-9 self-start rounded-md px-1 text-sm text-muted underline underline-offset-[3px] hover:text-fg"
+    >
+      {t('followupBack')}
     </button>
   );
 
@@ -788,46 +831,88 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
                   .
                 </p>
               </div>
-            ) : questions.length ? (
-              <form class="flex flex-col gap-3.5 p-4" noValidate onSubmit={onSubmit}>
+            ) : match ? (
+              <div class="flex flex-col gap-3.5 p-4">
                 <div>
-                  <h2 class="text-lg font-strong">{t('followupTitle')}</h2>
-                  <p class="mt-1 text-sm text-muted">{t('followupHint')}</p>
+                  <h2 class="text-lg font-strong">{t('matchTitle')}</h2>
+                  <p class="mt-2 rounded-lg border border-line bg-tint px-3 py-2.5 font-semibold">
+                    {match.title}
+                  </p>
+                  <p class="mt-2 text-sm text-muted">{t('matchHint')}</p>
                 </div>
-                {questions.map((question, i) => (
-                  <div key={question} class="flex flex-col gap-1">
-                    <label for={`otto-followup-${i}`} class="font-semibold">
-                      {question}
-                    </label>
-                    <textarea
-                      id={`otto-followup-${i}`}
-                      ref={i === 0 ? firstAnswer : undefined}
-                      rows={2}
-                      maxLength={FOLLOWUP_LIMITS.answerMaxLength}
-                      value={answers[i] ?? ''}
-                      onInput={(e) => {
-                        const value = e.currentTarget.value;
-                        setAnswers((all) => all.map((a, j) => (j === i ? value : a)));
-                      }}
-                      class={`o-field w-full resize-y rounded-lg border border-field-line bg-field px-3 py-2 ${
-                        mobile ? 'text-[16px]' : ''
-                      }`}
-                    />
-                  </div>
-                ))}
                 {errorBox}
-                {sendButton}
-                <div class="-mt-1 flex flex-wrap justify-between gap-2 text-sm">
+                <div class="flex flex-col gap-2">
                   <button
                     type="button"
-                    onClick={backToCompose}
-                    class="min-h-9 rounded-md px-1 text-muted underline underline-offset-[3px] hover:text-fg"
+                    ref={matchYes}
+                    onClick={answerMatch(true)}
+                    aria-disabled={step === 'sending' || undefined}
+                    class={`rounded-lg bg-accent px-4 font-strong text-on-accent hover:bg-[color-mix(in_srgb,var(--o-accent)_86%,black)] ${mobile ? 'min-h-12 text-[16px]' : 'min-h-11'} ${step === 'sending' ? 'opacity-70' : ''}`}
                   >
-                    {t('followupBack')}
+                    {step === 'sending' ? t('sending') : t('matchYes')}
                   </button>
                   <button
                     type="button"
-                    onClick={skipFollowups}
+                    onClick={answerMatch(false)}
+                    aria-disabled={step === 'sending' || undefined}
+                    class={`rounded-lg border border-field-line px-4 font-semibold hover:bg-tint ${mobile ? 'min-h-12 text-[16px]' : 'min-h-11'}`}
+                  >
+                    {t('matchNo')}
+                  </button>
+                </div>
+                {backLink}
+              </div>
+            ) : ask ? (
+              <form class="flex flex-col gap-3.5 p-4" noValidate onSubmit={onSubmit}>
+                <div>
+                  <h2 class="text-lg font-strong">{t('followupTitle')}</h2>
+                  <p class="mt-1 font-semibold" id="otto-ask">
+                    {ask.question}
+                  </p>
+                </div>
+                {ask.choices.length ? (
+                  <ul class="flex flex-col gap-2" aria-labelledby="otto-ask">
+                    {ask.choices.map((choice, i) => (
+                      <li key={choice}>
+                        <button
+                          type="button"
+                          ref={i === 0 ? (firstAnswer as never) : undefined}
+                          onClick={reply(choice)}
+                          aria-disabled={step === 'sending' || undefined}
+                          class={`w-full rounded-lg border border-field-line px-3 text-left font-semibold hover:bg-tint ${mobile ? 'min-h-12 text-[16px]' : 'min-h-11'}`}
+                        >
+                          {choice}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                <div class="flex flex-col gap-1">
+                  <label
+                    for="otto-answer"
+                    class={ask.choices.length ? 'text-sm text-muted' : 'o-sr'}
+                  >
+                    {ask.choices.length ? t('followupOwnWords') : ask.question}
+                  </label>
+                  <textarea
+                    id="otto-answer"
+                    ref={ask.choices.length ? undefined : (firstAnswer as never)}
+                    rows={2}
+                    maxLength={FOLLOWUP_LIMITS.answerMaxLength}
+                    value={answer}
+                    onInput={(e) => setAnswer(e.currentTarget.value)}
+                    class={`o-field w-full resize-y rounded-lg border border-field-line bg-field px-3 py-2 ${
+                      mobile ? 'text-[16px]' : ''
+                    }`}
+                  />
+                </div>
+                {errorBox}
+                {sendButton}
+                <div class="-mt-1 flex flex-wrap justify-between gap-2 text-sm">
+                  {backLink}
+                  <button
+                    type="button"
+                    onClick={reply('')}
                     aria-disabled={step === 'sending' || undefined}
                     class="min-h-9 rounded-md px-1 text-fg underline underline-offset-[3px]"
                   >

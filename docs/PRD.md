@@ -147,8 +147,8 @@ The MVP is 38 “Must” requirements across eight areas; each row has an ID Cla
 | P-04 | Moment-based prompts: a rule fires a one-question prompt (CSAT, NPS, CES, thumbs, or open text) after a `track()` event, such as finishing onboarding or using a new feature for the third time | Should (v1) |
 | P-05 | Rule engine: target by URL pattern, event, user or account trait, segment, sample rate and delay; preview a rule against the last 7 days of events | Must (MVP) |
 | P-06 | Fatigue guardrails: at most 1 proactive prompt per session and 1 per user per 7 days (configurable); a “don’t ask me again” option on every prompt; 30-day cool-down after a dismiss; never on URLs on a blocklist (checkout and payment by default). Rage clicks are the exception: they are asked about every time, because the person is stuck right now; only “don’t ask me again” and the blocklist stop them (2026-12-23) | Must (MVP) |
-| P-07 | AI follow-up: if a submission scores below the actionability threshold, the widget asks up to 2 short, specific follow-up questions before sending | Must (MVP) |
-| P-08 | Known-issue suggestions: while the user types, show up to 3 matching open issues (“12 others reported this”), so they can add their voice instead of creating a new report | Should (v1) |
+| P-07 | AI follow-up: if a submission scores below the actionability threshold, the widget asks one short, specific question before sending, with 2 or 3 answers to tap and room to type their own. The question must rest on what the person said or did (no invented names or numbers). The person can skip it (one question with tap answers since 2026-12-23; was up to 2 typed questions) | Must (MVP) |
+| P-08 | Known-issue suggestions: when the person presses Send, show the best matching open issue from the same project (“Looks like others reported this too”), described by a short neutral line the AI writes (never the Linear title, names or numbers). “Yes, that’s it” adds the feedback to that issue as a Customer Request, with no follow-up question; “No, it’s different” goes on as usual, and the pipeline never merges into that issue. Only issues Otto sent or merged feedback into, never completed or canceled ones. Checked in the same call as P-07 (built 2026-12-23; was “while they type, up to 3”) | Must (MVP) |
 | P-09 | Release check-in: after a linked issue ships, ask the users who reported it whether it works for them now | Could (v2) |
 
 ### AI processing (A)
@@ -367,7 +367,7 @@ Ship in three phases, each gated by real use: the MVP proves the capture-to-Line
 | Phase | Timing (suggested) | Scope | Gate to next phase |
 | --- | --- | --- | --- |
 | MVP: the loop | Weeks 1 to 6 | Widget and context capture; AI drafts and dedupe; Linear issues and Customer Requests; core friction prompts | Live on AUX's own site for two weeks with success metrics on track |
-| v1: proactive | Weeks 7 to 12 | Annotation and voice notes; moment-based prompts; known-issue suggestions; routing, Slack, insights | Three pilot products in production |
+| v1: proactive | Weeks 7 to 12 | Annotation and voice notes; moment-based prompts; routing, Slack, insights | Three pilot products in production |
 | v2: reach | After pilots | Chrome extension; short replay before feedback (C-10), if pilots need it; MCP server for coding agents; native SDKs; Jira and GitHub |  |
 
 The first gate is running on AUX’s own site for two weeks with the success metrics on track; the second is three pilot products using it in production.

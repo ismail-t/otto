@@ -1,7 +1,9 @@
 import {
   FOLLOWUP_LIMITS,
+  type FollowupAsk,
   type FollowupRequest,
   type FollowupResponse,
+  type KnownIssueMatch,
   PUBLIC_KEY_HEADER,
   type SubmissionReceipt,
   UPLOAD_CONTENT_TYPES,
@@ -71,11 +73,21 @@ export async function uploadScreenshot(core: Core, blob: Blob): Promise<string> 
   return ticket.key;
 }
 
+export interface DraftCheck {
+  ask: FollowupAsk | null;
+  match: KnownIssueMatch | null;
+}
+
+const isText = (v: unknown, max: number): v is string =>
+  typeof v === 'string' && v.trim() !== '' && v.length <= max;
+
 /**
- * P-07: questions to ask before sending. Never throws and never waits more
- * than a few seconds: any problem means no questions, and the feedback goes.
+ * P-07 and "Others reported this too", when the person presses Send. Never
+ * throws and never waits more than a few seconds: any problem means nothing
+ * to ask, and the feedback goes.
  */
-export async function askFollowups(core: Core, draft: FollowupRequest): Promise<string[]> {
+export async function checkDraft(core: Core, draft: FollowupRequest): Promise<DraftCheck> {
+  const none: DraftCheck = { ask: null, match: null };
   try {
     const res = await post<FollowupResponse>(
       core,
@@ -83,13 +95,22 @@ export async function askFollowups(core: Core, draft: FollowupRequest): Promise<
       draft,
       FOLLOWUP_LIMITS.timeoutMs,
     );
-    return Array.isArray(res.questions)
-      ? res.questions
-          .filter((q) => typeof q === 'string' && q.trim())
-          .slice(0, FOLLOWUP_LIMITS.questions)
-      : [];
+    const a = res.ask;
+    const m = res.match;
+    return {
+      ask:
+        a && isText(a.question, FOLLOWUP_LIMITS.questionMaxLength)
+          ? {
+              question: a.question,
+              choices: (Array.isArray(a.choices) ? a.choices : [])
+                .filter((c) => isText(c, FOLLOWUP_LIMITS.choiceMaxLength))
+                .slice(0, FOLLOWUP_LIMITS.choices),
+            }
+          : null,
+      match: m && isText(m.id, 64) && isText(m.title, 120) ? { id: m.id, title: m.title } : null,
+    };
   } catch {
-    return [];
+    return none;
   }
 }
 

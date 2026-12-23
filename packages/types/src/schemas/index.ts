@@ -187,6 +187,8 @@ export const submissionPayloadSchema = z.strictObject({
   screenshotKey: z.string().min(1).max(300).optional(),
   /** P-07: questions the AI asked before sending, with the answers. */
   followups: z.array(followupSchema).max(FOLLOWUP_LIMITS.questions).default([]),
+  /** The person's answer to "Others reported this too", when they were asked. */
+  knownIssue: z.strictObject({ id: z.uuid(), same: z.boolean() }).optional(),
 });
 
 /** Body of `POST /v1/followups`. */

@@ -127,5 +127,41 @@ export async function judgeCandidates(
   return candidates.map((c) => ({ ...c, verdict: verdicts.get(c) ?? null }));
 }
 
+/**
+ * "Others reported this too": while the person waits in the widget, the fast
+ * model checks the closest open issues against their draft. Returns the first
+ * candidate it calls the same problem, or none. Fails quietly.
+ */
+export async function confirmKnownIssue<
+  T extends { title: string; summary: string; similarity: number },
+>(ai: Ai, ctx: CallContext, draft: string, candidates: T[]): Promise<T | null> {
+  if (!candidates.length) return null;
+  const keys = new Map(candidates.map((c, i) => [`c${i + 1}`, c]));
+  const text = [
+    `<new_feedback>\n${draft}\n</new_feedback>`,
+    ...[...keys].map(
+      ([key, c]) =>
+        `<candidate id="${key}" kind="Linear issue">\ntitle: ${c.title}\nsummary: ${c.summary}\n</candidate>`,
+    ),
+  ].join('\n');
+  const result = await ai.complete(ctx, {
+    task: 'judge',
+    model: ai.models.fast,
+    system: JUDGE_SYSTEM,
+    content: [{ type: 'text', text }],
+    schema: judgeSchema,
+    maxTokens: 1_500,
+    effort: 'low',
+    promptVersion: JUDGE_PROMPT_VERSION,
+    input: { report: { text: draft }, candidates: [...keys].map(([key, c]) => ({ key, ...c })) },
+  });
+  if (!result.ok) return null;
+  for (const v of result.output.candidates) {
+    const c = keys.get(v.id);
+    if (c && v.verdict === 'same') return c;
+  }
+  return null;
+}
+
 /** The text that is embedded for a report: what it is about, not who sent it. */
 export const embeddingText = (r: { title: string; summary: string }) => `${r.title}\n${r.summary}`;

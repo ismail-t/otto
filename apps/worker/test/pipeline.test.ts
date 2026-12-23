@@ -345,6 +345,42 @@ describe('processSubmission', () => {
     });
   });
 
+  it('follows the person\'s answer to "Others reported this too"', async () => {
+    const { db, deps, submit } = await setup();
+    const title = 'Export to CSV does nothing on filtered reports';
+    const issue = async (linearIssueId: string, embedding: number[] | null) => {
+      const [row] = await db
+        .insert(linearIssues)
+        .values({
+          workspaceId: seedIds.aux,
+          linearIssueId,
+          identifier: linearIssueId.toUpperCase(),
+          teamId: 'team_1',
+          title,
+          descriptionExcerpt: title,
+          stateType: 'started',
+          url: `https://linear.app/aux/issue/${linearIssueId}`,
+          embedding,
+        })
+        .returning({ id: linearIssues.id });
+      return row!.id;
+    };
+    // "Yes, that's it": joins the issue they picked, even with nothing similar.
+    const picked = await issue('lin_picked', null);
+    const yes = await submit({ knownIssue: { id: picked, same: true } });
+    expect(await processSubmission(deps, yes, inlineStep)).toMatchObject({ decision: 'merge' });
+    expect(await result(db, yes.submissionId)).toMatchObject({
+      duplicateOfLinearIssueId: 'lin_picked',
+      duplicateVerdict: 'same',
+    });
+
+    // "No, it's different": never merged into it, even when it's a perfect match.
+    const near = await issue('lin_near', fakeVector(embeddingText({ title, summary: title })));
+    const no = await submit({ knownIssue: { id: near, same: false } });
+    await processSubmission(deps, no, inlineStep);
+    expect((await result(db, no.submissionId))?.duplicateOfLinearIssueId).not.toBe('lin_near');
+  });
+
   it('marks the report "needs triage" when the workspace is over budget, and still finishes it', async () => {
     const { db, deps, submit } = await setup({
       ai: () =>

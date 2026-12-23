@@ -104,15 +104,26 @@ const ingest = createIngestApp({
     projectCacheTtlMs: 0,
   },
   logger,
-  // P-07 stand-in for the AI: only "It's broken…" counts as vague, so other
-  // specs are never asked questions.
+  // Stand-in for the AI: only "It's broken…" counts as vague, and only
+  // "billing settings" matches an open issue, so other specs are never asked.
   followup: async ({ draft }) => {
     drafts.push(draft);
-    return /^it'?s broken/i.test(draft.text)
-      ? ['What were you trying to do?', 'What did you expect to happen instead?']
-      : [];
+    return {
+      ask: /^it'?s broken/i.test(draft.text)
+        ? {
+            question: 'What happened when you pressed it?',
+            choices: ['Nothing happened', 'An error showed', 'It saved the wrong thing'],
+          }
+        : null,
+      match: /billing settings/i.test(draft.text)
+        ? { id: KNOWN_ISSUE_ID, title: 'Billing settings don’t save' }
+        : null,
+    };
   },
 });
+
+/** The open issue the fake AI matches, in "Others reported this too". */
+const KNOWN_ISSUE_ID = '6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f';
 
 const cors = {
   'access-control-allow-origin': '*',
