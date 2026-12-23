@@ -136,6 +136,14 @@ export const FRICTION_KINDS = [
 export type FrictionKind = (typeof FRICTION_KINDS)[number];
 
 /** P-01: the signals the widget detects today. The others are P-02 (later). */
+/**
+ * Asked about every time it happens, ignoring the per-visit, 7-day and
+ * "not now" limits (decided 2026-12-23): someone rage clicking is stuck right
+ * now. "Don't ask again" and the page blocklist still apply. Errors and failed
+ * requests can fire without the person doing anything, so they keep the limits.
+ */
+export const ALWAYS_ASK_KIND: FrictionKind = 'rage_click';
+
 export const CORE_FRICTION_KINDS = [
   'rage_click',
   'repeated_error',

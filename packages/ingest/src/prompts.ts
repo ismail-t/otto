@@ -1,6 +1,7 @@
 import { type Database, frictionSignals, inWorkspace, promptEvents, reporters } from '@otto/db';
 import { redactText } from '@otto/redact';
 import {
+  ALWAYS_ASK_KIND,
   DEFAULT_PROMPT_RULE,
   matchesAny,
   type PromptDecision,
@@ -197,16 +198,20 @@ export async function decidePrompt(
     .limit(50);
 
   if (history.some((e) => e.outcome === 'muted')) return { show: false, reason: 'muted' };
-  const since = (days: number) => now.getTime() - days * DAY_MS;
-  if (
-    history.some(
-      (e) => e.outcome === 'dismissed' && e.shownAt.getTime() > since(settings.dismissCooldownDays),
-    )
-  ) {
-    return { show: false, reason: 'cooldown' };
-  }
-  if (history.some((e) => e.shownAt.getTime() > since(settings.maxPerUserDays))) {
-    return { show: false, reason: 'too_soon' };
+  // Rage clicks are asked about every time; the other kinds keep the limits.
+  if (req.kind !== ALWAYS_ASK_KIND) {
+    const since = (days: number) => now.getTime() - days * DAY_MS;
+    if (
+      history.some(
+        (e) =>
+          e.outcome === 'dismissed' && e.shownAt.getTime() > since(settings.dismissCooldownDays),
+      )
+    ) {
+      return { show: false, reason: 'cooldown' };
+    }
+    if (history.some((e) => e.shownAt.getTime() > since(settings.maxPerUserDays))) {
+      return { show: false, reason: 'too_soon' };
+    }
   }
 
   const [event] = await db

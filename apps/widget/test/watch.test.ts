@@ -119,6 +119,13 @@ describe('limits in the browser [P-06]', () => {
     expect(allowed(cfg(), { dismissedAt: now - 31 * DAY }, 0, now)).toBe(true);
     expect(allowed(cfg(), { muted: true }, 0, now)).toBe(false);
   });
+
+  it('asks about every rage click; only "Don\'t ask again" stops it', () => {
+    const memory = { shownAt: now - DAY, dismissedAt: now - DAY };
+    expect(allowed(cfg(), memory, 5, now, 'rage_click')).toBe(true);
+    expect(allowed(cfg(), memory, 5, now, 'failed_request_after_action')).toBe(false);
+    expect(allowed(cfg(), { muted: true }, 0, now, 'rage_click')).toBe(false);
+  });
 });
 
 describe('loading the watcher', () => {
