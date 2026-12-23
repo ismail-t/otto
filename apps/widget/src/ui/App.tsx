@@ -17,6 +17,7 @@ import { collectEnv } from './env';
 import { ago, remember, sentBy } from './history';
 import { AlertIcon, CloseIcon, Mark, PinnedIcon, TargetIcon } from './icons';
 import { startPicking } from './picker';
+import { placeNear } from './place';
 import { takeScreenshot } from './screenshot';
 import { createStrings, joinList, plural, type StringKey, type Strings } from './strings';
 import { ACCENT, PALETTE } from './theme';
@@ -128,6 +129,9 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
   const [text, setText] = useState('');
   const [shot, setShot] = useState<Shot>(null);
   const [pinned, setPinned] = useState<Pinned | null>(null);
+  /** The pinned element itself: the panel sits next to it, like a comment on the page. */
+  const anchor = useRef<Element | null>(null);
+  const outline = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<{ rect: DOMRect; label: string } | null>(null);
   const [details, setDetails] = useState(false);
   const [error, setError] = useState<StringKey | null>(null);
@@ -206,6 +210,7 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
       fromPrompt.current = prompt.eventId;
       const el = prompt.element;
       if (el?.isConnected) {
+        anchor.current = el;
         setPinned(describeElement(el, core.selector, core.maskSelector, t('privateElement')));
       }
     }
@@ -249,6 +254,7 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
     setType(undefined);
     setText('');
     setPinned(null);
+    anchor.current = null;
     setDetails(false);
     setError(null);
     setInvalid({});
@@ -305,6 +311,7 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
       },
       onPick: act('ui.pick.done', (el: Element) => {
         stopPicking.current = null;
+        anchor.current = el;
         setPinned(describeElement(el, core.selector, core.maskSelector, t('privateElement')));
         setStep('compose');
         focusNext.current = 'unpin';
@@ -355,6 +362,69 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
     setListing(false);
     focusNext.current = step === 'sent' ? 'sent' : 'text';
   });
+
+  // Next to the pinned element on desktop; in its corner otherwise. Styles are
+  // set directly, so following the element on scroll never re-renders.
+  const showPanelNow = open && step !== 'picking';
+  const near = showPanelNow && !mobile && pinned !== null && !listing;
+  const position = () => {
+    const box = panel.current;
+    const mark = outline.current;
+    const el = anchor.current;
+    const r = near && el?.isConnected ? el.getBoundingClientRect() : null;
+    const spot =
+      box && r
+        ? placeNear(
+            r,
+            { width: box.offsetWidth, height: box.offsetHeight },
+            { width: innerWidth, height: innerHeight },
+          )
+        : null;
+    if (box) {
+      Object.assign(
+        box.style,
+        spot
+          ? { top: `${spot.top}px`, left: `${spot.left}px`, right: 'auto', bottom: 'auto' }
+          : { top: '', left: '', right: '', bottom: '' },
+      );
+    }
+    if (mark) {
+      mark.style.display = r ? '' : 'none';
+      if (r) {
+        Object.assign(mark.style, {
+          left: `${r.left - 3}px`,
+          top: `${r.top - 3}px`,
+          width: `${r.width + 6}px`,
+          height: `${r.height + 6}px`,
+        });
+      }
+    }
+  };
+  const positionLater = useRef(position);
+  positionLater.current = position;
+  useLayoutEffect(() => position());
+  useEffect(() => {
+    if (!near) return;
+    let frame = 0;
+    const follow = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        try {
+          positionLater.current();
+        } catch (err) {
+          core.report('ui.place', err);
+        }
+      });
+    };
+    // Capture, so scrolling inside any container is seen too.
+    addEventListener('scroll', follow, { capture: true, passive: true });
+    addEventListener('resize', follow, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      removeEventListener('scroll', follow, { capture: true });
+      removeEventListener('resize', follow);
+    };
+  }, [near, core]);
 
   // An unanswered prompt goes away by itself; no outcome means "ignored".
   useEffect(() => {
@@ -634,6 +704,13 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
         />
       )}
 
+      {near && (
+        <div
+          ref={outline}
+          aria-hidden="true"
+          class="pointer-events-none fixed z-[2147483001] rounded-sm border-2 border-accent"
+        />
+      )}
       {showPanel && (
         <section
           ref={panel}
@@ -819,6 +896,7 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
                         type="button"
                         onClick={act('ui.unpin', () => {
                           setPinned(null);
+                          anchor.current = null;
                           focusNext.current = 'point';
                         })}
                         aria-label={t('removePinned')}
