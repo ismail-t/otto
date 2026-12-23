@@ -3,7 +3,6 @@ export * from './ai';
 export * from './auth';
 export * from './infra';
 export * from './linear';
-export * from './notifications';
 export * from './prompts';
 export * from './reporters';
 export * from './submissions';

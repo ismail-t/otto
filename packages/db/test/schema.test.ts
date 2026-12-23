@@ -37,7 +37,6 @@ describe('schema rules', () => {
       'linear_issues',
       'linear_links',
       'members',
-      'notifications',
       'projects',
       'prompt_events',
       'prompt_rules',

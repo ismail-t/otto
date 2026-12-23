@@ -85,9 +85,6 @@ export default async function ProjectPage({
           allowedDomains: project.allowedDomains.join('\n'),
           maskSelectors: project.privacyMasks.selectors.join('\n'),
           screenshots: project.privacyMasks.screenshots !== false,
-          displayName: project.branding.displayName ?? '',
-          brandColor: project.branding.brandColor ?? '',
-          launcherLabel: project.branding.launcher?.label ?? '',
           launcherPosition: project.branding.launcher?.position ?? 'bottom-right',
           launcherHidden: project.branding.launcher?.hidden === true,
         }}

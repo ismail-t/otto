@@ -35,7 +35,7 @@ const G = {
   linearIssue: 11,
   linearLink: 12,
   event: 13,
-  notification: 14,
+  // 14 was notifications (removed 2026-12-23); keep the number unused.
   friction: 15,
 } as const;
 
@@ -81,7 +81,7 @@ export const projects = [
     name: 'AUX website',
     publicKey: SEED_PUBLIC_KEYS.auxWebsite,
     allowedDomains: LOCAL_ORIGINS,
-    branding: { displayName: 'AUX' },
+    branding: {},
     privacyMasks: { selectors: ['[data-private]', '.billing-details'] },
     promptSettings: DEFAULT_PROMPT_SETTINGS,
   },
@@ -92,7 +92,7 @@ export const projects = [
     publicKey: SEED_PUBLIC_KEYS.demoApp,
     allowedDomains: LOCAL_ORIGINS,
     // The playground plays a client app called Northwind.
-    branding: { displayName: 'Northwind' },
+    branding: {},
     privacyMasks: { selectors: ['[data-private]', '.billing-details'] },
     promptSettings: DEFAULT_PROMPT_SETTINGS,
   },
@@ -552,8 +552,6 @@ export const promptEventId = (n: number) => promptEvents[n - 1]!.id;
 export const aiResultId = (n: number) => seedId(G.aiResult, n);
 export const linearLinkId = (n: number) => seedId(G.linearLink, n);
 export const eventId = (n: number) => seedId(G.event, n);
-export const notificationId = (n: number) => seedId(G.notification, n);
-
 export const linearIssues = [
   {
     id: seedId(G.linearIssue, 1),

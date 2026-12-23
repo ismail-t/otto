@@ -1,11 +1,9 @@
 /**
- * Every string the panel shows (W-05). Projects can override any of them
- * through `branding.strings`; `{name}`-style holes are filled at render time.
+ * Every string the panel shows. Otto's own words on every site: projects
+ * can't change them (decided 2026-12-23). `{name}` holes are filled at render time.
  */
 export const EN = {
-  dialogLabel: 'Send feedback to {project}',
-  dialogFallback: 'Send feedback',
-  headerFor: 'for {project}',
+  dialogLabel: 'Send feedback',
   close: 'Close',
   question: "What's going on?",
   typeGroup: 'Type (optional)',
@@ -43,12 +41,7 @@ export const EN = {
   detail_pointed: 'Pointed at',
   detail_screenshot: 'Screenshot, with fields and private areas hidden',
   detail_browser: 'Browser',
-  email: 'Email',
-  optional: '(optional)',
-  emailHint: "So we can tell you when it's fixed.",
-  emailInvalid: 'Check the email address, or leave it empty.',
-  send: 'Send to {project}',
-  sendFallback: 'Send',
+  send: 'Send',
   sending: 'Sending…',
   retry: 'Try again',
   errorOffline: "Couldn't send: the connection dropped. Your words are still here.",
@@ -57,12 +50,7 @@ export const EN = {
   errorServer: 'Something went wrong on our side. Your words are still here.',
   sentTitle: 'Sent. Thanks for telling us.',
   sentRef: 'Your reference is',
-  stage_sent: 'Sent',
-  stage_linear: 'In Linear',
-  stage_fixed: 'Fixed',
-  stage_back: 'Back to you',
-  sentEmail: "We'll email you when it's fixed.",
-  sentNoEmail: 'Keep the reference if you want to follow up.',
+  sentNext: 'The team will look into it.',
   done: 'Done',
   followupTitle: 'A quick follow-up',
   followupHint: 'Answer what you can, or skip. It helps the team act on it sooner.',
@@ -78,9 +66,9 @@ export const EN = {
 export type StringKey = keyof typeof EN;
 export type Strings = (key: StringKey, vars?: Record<string, string | number>) => string;
 
-export function createStrings(overrides: Record<string, string> = {}): Strings {
+export function createStrings(): Strings {
   return (key, vars) => {
-    const template = overrides[key] ?? EN[key];
+    const template: string = EN[key];
     return template.replace(/\{(\w+)\}/g, (match, name: string) =>
       vars && name in vars ? String(vars[name]) : match,
     );

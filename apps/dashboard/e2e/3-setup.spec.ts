@@ -25,24 +25,26 @@ test.describe('project setup and settings (D-04)', () => {
     await expectAccessible(page);
   });
 
-  test('saves allowed addresses, privacy and look, and explains mistakes', async ({ page }) => {
+  test('saves allowed addresses, privacy and the button, and explains mistakes', async ({
+    page,
+  }) => {
     await page.goto('/workspaces/aux/projects');
     await page.getByRole('link', { name: /AUX website/ }).click();
 
     const domains = page.getByLabel('Allowed web addresses');
     await domains.fill('client.example\nhttps://example.com/some/path');
-    await page.getByLabel('Brand colour').fill('green');
+    // Otto always looks like Otto: no name, colour or label to set.
+    for (const gone of ['Brand colour', 'Name shown in the widget', 'Button label']) {
+      await expect(page.getByLabel(gone)).toHaveCount(0);
+    }
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByText('Check the highlighted fields.')).toBeVisible();
     await expect(page.getByText('Not a web address: https://example.com/some/path')).toBeVisible();
-    await expect(page.getByText('Use a hex colour like #17785A.')).toBeVisible();
     // What was typed is kept.
     await expect(domains).toHaveValue('client.example\nhttps://example.com/some/path');
     await expectAccessible(page);
 
     await domains.fill('client.example\nhttps://*.client.example');
-    await page.getByLabel('Brand colour').fill('#4F46E5');
-    await page.getByLabel('Name shown in the widget').fill('Client');
     await page.getByLabel('Take screenshots').uncheck();
     await page.getByLabel('Button position').selectOption('bottom-left');
     await page.getByRole('button', { name: 'Save changes' }).click();

@@ -2,8 +2,6 @@ import type { OttoApi } from '@otto/widget/types';
 import { type APIRequestContext, expect, type Page } from '@playwright/test';
 
 export const API = 'http://localhost:4318';
-/** The seeded Demo app project's display name. */
-export const PROJECT = 'Northwind';
 
 declare global {
   interface Window {

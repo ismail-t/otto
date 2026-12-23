@@ -40,17 +40,15 @@ export function createShell(doc: Document): Shell {
 
 export function createLauncher(
   root: ShadowRoot,
-  options: { label: string; position: 'bottom-right' | 'bottom-left' },
+  position: 'bottom-right' | 'bottom-left',
 ): HTMLButtonElement {
   const button = root.ownerDocument.createElement('button');
   button.type = 'button';
   button.className = 'l';
-  button.dataset.pos = options.position === 'bottom-left' ? 'left' : 'right';
+  button.dataset.pos = position === 'bottom-left' ? 'left' : 'right';
   button.setAttribute('aria-expanded', 'false');
   button.setAttribute('aria-haspopup', 'dialog');
-  button.innerHTML = `<svg width="30" height="13" viewBox="0 0 42 18" aria-hidden="true">${MARK_PATH}</svg><i></i><span></span>`;
-  // textContent, not innerHTML: the label comes from project settings.
-  (button.lastElementChild as HTMLElement).textContent = options.label;
+  button.innerHTML = `<svg width="30" height="13" viewBox="0 0 42 18" aria-hidden="true">${MARK_PATH}</svg><i></i><span>Feedback</span>`;
   root.append(button);
   return button;
 }

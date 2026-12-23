@@ -115,19 +115,9 @@
     white-space: nowrap;
   }
 
-  /* The one authored motion: the report sets off round the loop. */
   @media (prefers-reduced-motion: no-preference) {
     .o-panel {
       animation: o-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .o-loop-run {
-      stroke-dasharray: 42;
-      stroke-dashoffset: 42;
-      animation: o-run 700ms 150ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
-    }
-    .o-loop-node {
-      transform-origin: 42px 10px;
-      animation: o-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
     }
   }
 }
@@ -136,15 +126,5 @@
   from {
     opacity: 0;
     transform: translateY(8px);
-  }
-}
-@keyframes o-run {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes o-pop {
-  from {
-    transform: scale(0.4);
   }
 }

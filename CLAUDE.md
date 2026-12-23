@@ -1,6 +1,6 @@
 # Otto
 
-Otto is an embeddable, proactive user-feedback widget for SaaS products and websites. It captures what users say plus what they were doing, uses AI to turn each report into a clean, deduplicated Linear issue (or a Customer Request on an existing one), and tells the user when it's fixed.
+Otto is an embeddable, proactive user-feedback widget for SaaS products and websites. It captures what users say plus what they were doing, uses AI to turn each report into a clean, deduplicated Linear issue (or a Customer Request on an existing one). It always looks like Otto, on every site, and never writes back to the person who sent feedback.
 
 **The full spec is `docs/PRD.md`. Read it before starting any milestone.** Requirement IDs (W-01, C-05, L-03 …) come from there.
 
@@ -8,6 +8,7 @@ Otto is an embeddable, proactive user-feedback widget for SaaS products and webs
 
 - **Not for sale yet.** Otto is an internal AUX tool for now. Build no billing, plans, pricing pages or public sign-up. Keep the `workspace_id` data model anyway (AUX will run Otto on several client products), so selling it later is not a rewrite.
 - **No approval step.** Every report that passes AI screening goes straight to Linear (D-03). Possible duplicates (similarity 0.75 to 0.90) still become new issues, labelled `possible-duplicate` and linked as related to the closest match. The dashboard inbox is for viewing, searching and settings, not approving.
+- **No messages to the person who sent feedback.** Otto never tells them when it's fixed (N-02 dropped), never emails them, and the widget has no email field. The confirmation in the widget (N-03) stays.
 - **Data region: EU (Frankfurt), pending confirmation.** Use `eu-central-1` (or the provider's Frankfurt region) for Postgres, and the EU jurisdiction for R2. Never hard-code a region: read it from env so it can move later.
 
 ## Stack
@@ -32,7 +33,7 @@ Otto is an embeddable, proactive user-feedback widget for SaaS products and webs
 5. Dashboard: auth (AUX team only), workspace and project setup, install snippet, inbox, submission detail.
 6. Linear: OAuth, issue creation with attachments, Customer Requests, webhooks, reconciliation job.
 7. Live AI follow-up in the widget (P-07), then friction detection and micro-prompts with guardrails (P-01, P-03, P-05, P-06).
-8. Reporter notifications (N-02, N-03), then hardening: bundle budget, Lighthouse, accessibility audit.
+8. Hardening: bundle budget, Lighthouse, accessibility audit. (Reporter notifications, N-02, were dropped on 2026-12-23.)
 
 Start each milestone by proposing a short plan and listing questions. Wait for approval before writing code. End each milestone with tests passing and a short summary of what to check by hand.
 
@@ -88,7 +89,7 @@ Database tests run on PGlite (in-process Postgres with pgvector), so they need n
 - Without API keys, `packages/ai` uses deterministic fake providers, so tests and local dev cost nothing. Model inputs and outputs are logged, redacted, in the `ai_calls` table, which is also the token budget ledger.
 - Never log submission content or raw IPs. Log IDs, counts and error codes.
 - Widget: `src/core` is the loader (capture, launcher, API; every byte counts against 5 KB); `src/ui` is the lazy panel (Preact + Tailwind compiled into the shadow root). Wrap every entry point and listener with `guard()` or the UI's `act()`.
-- Widget sizes are in px, never rem: the host's root font size must not change the widget. The look and tokens are in `docs/DESIGN.md`; brand colours go through `accentTokens()` for contrast.
+- Widget sizes are in px, never rem: the host's root font size must not change the widget. The look and tokens are in `docs/DESIGN.md`. The widget always looks like Otto: no project name, colour, logo or wording in it. A project only sets the button's position or hides it (`branding.launcher`).
 - The dashboard serves the widget at `/w/v1/` from a git-ignored copy (`apps/dashboard/scripts/copy-widget.ts`, run by its `dev` and `build`).
 - Linear: `packages/linear` holds OAuth, the GraphQL calls (`LinearApi`, wrapped by `retrying()`), webhook checks and the issue text. Tests use its fake Linear (`@otto/linear/testing`), never the real API. The worker's `apps/worker/src/linear.ts` sends reports and syncs issues; Inngest gives the per-workspace queue (concurrency 1, throttled).
 - Every Linear object Otto creates gets an ID from `linearIdFor(kind, submissionId)`, so a retried send never makes a second issue, comment or customer request.
