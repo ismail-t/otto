@@ -242,7 +242,9 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
     setOpen(false);
     setListing(false);
     if (step === 'picking') setStep('compose');
-    if (step === 'sent') reset();
+    // A draft is kept only if they wrote something: closing an empty one starts
+    // fresh next time, without the element they pointed at.
+    if (step === 'sent' || !text.trim()) reset();
     clearShot();
     core.setOpen(false);
     core.emit('close');

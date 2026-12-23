@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openPanel, panel, ready } from './helpers';
+import { message, openPanel, panel, ready } from './helpers';
 
 test('pointing at something moves the panel next to it, like a comment (C-03)', async ({
   page,
@@ -36,4 +36,37 @@ test('pointing at something moves the panel next to it, like a comment (C-03)', 
   const back = await panel(page).boundingBox();
   expect(Math.round((back?.x ?? 0) + (back?.width ?? 0))).toBe(view.width - 24);
   await expect(outline).toHaveCount(0);
+});
+
+test('closing without writing anything forgets the element; a written draft keeps it', async ({
+  page,
+}) => {
+  await page.goto('/reports');
+  await ready(page);
+  const view = page.viewportSize() ?? { width: 0, height: 0 };
+  const inCorner = async () => {
+    await panel(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    const box = await panel(page).boundingBox();
+    return Math.round((box?.x ?? 0) + (box?.width ?? 0)) === view.width - 24;
+  };
+  const pin = async () => {
+    await panel(page).getByRole('button', { name: 'Point at it' }).click();
+    await page.locator('h1').click();
+    await expect(panel(page).getByText('Reports heading')).toBeVisible();
+  };
+
+  await openPanel(page);
+  await pin();
+  await panel(page).getByRole('button', { name: 'Close' }).click();
+  await openPanel(page);
+  await expect(panel(page).getByText('Reports heading')).toHaveCount(0);
+  expect(await inCorner()).toBe(true);
+
+  await pin();
+  await message(page).fill('This title is cut off');
+  await panel(page).getByRole('button', { name: 'Close' }).click();
+  await openPanel(page);
+  await expect(message(page)).toHaveValue('This title is cut off');
+  await expect(panel(page).getByText('Reports heading')).toBeVisible();
+  expect(await inCorner()).toBe(false);
 });
