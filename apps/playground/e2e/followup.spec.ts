@@ -60,7 +60,7 @@ test('follow-up questions can be skipped, and are asked only once (P-07)', async
   await expect(panel(page).getByRole('heading', { name: /^Sent/ })).toBeVisible();
   expect(await followupsOf(request)).toEqual([]);
 
-  await panel(page).getByRole('button', { name: 'Done' }).click();
+  await panel(page).getByRole('button', { name: 'Close' }).click();
   await openPanel(page);
   await message(page).fill("It's broken again");
   await sendButton(page).click();

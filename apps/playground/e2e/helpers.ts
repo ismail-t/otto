@@ -11,12 +11,11 @@ declare global {
 
 export const launcher = (page: Page) =>
   page.locator('otto-widget').getByRole('button', { name: 'Feedback' });
-/** Named after the project, or plain "Send feedback" when the API could not be reached. */
-export const panel = (page: Page) => page.getByRole('dialog', { name: /^Send feedback/ });
+export const panel = (page: Page) => page.getByRole('dialog', { name: 'Send feedback' });
 export const message = (page: Page) =>
   panel(page).getByRole('textbox', { name: "What's going on?" });
 export const sendButton = (page: Page) =>
-  panel(page).getByRole('button', { name: /^Send( to .+)?$/ });
+  panel(page).getByRole('button', { name: 'Send', exact: true });
 
 export async function ready(page: Page) {
   await expect(launcher(page)).toBeVisible();

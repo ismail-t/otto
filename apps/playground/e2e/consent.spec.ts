@@ -11,9 +11,7 @@ test('consent mode captures nothing until the host grants it (NFR consent)', asy
   await page.locator('#export').click();
 
   await openPanel(page, { screenshot: false });
-  await expect(panel(page)).toContainText(
-    'Otto also sends the page address and your browser details.',
-  );
+  await expect(panel(page)).toContainText('Also sends the page address and your browser details.');
   await expect(panel(page).getByText('Taking screenshot…')).toHaveCount(0);
   await expect(panel(page).getByRole('img', { name: /Screenshot/ })).toHaveCount(0);
   await message(page).fill('Sent before consent.');
@@ -28,7 +26,7 @@ test('consent mode captures nothing until the host grants it (NFR consent)', asy
     screenshotKey: null,
   });
   expect(await page.evaluate(() => localStorage.getItem('otto.anonymousId'))).toBeNull();
-  await panel(page).getByRole('button', { name: 'Done' }).click();
+  await panel(page).getByRole('button', { name: 'Close' }).click();
 
   // Consent granted: capture starts from now.
   await page.evaluate(() => window.Otto.setConsent(true));

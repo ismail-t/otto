@@ -22,11 +22,11 @@ Light only. There is no dark mode, and a computer set to dark mode does not chan
 | fg | `#16201C` | Text |
 | muted | `#56635E` | Secondary text |
 | line | `#E3E7E4` | Dividers, decorative borders |
-| tint | `#F2F5F3` | The "Otto also sends" box, hovers |
+| tint | `#F2F5F3` | The "See what's sent" details, hovers |
 | field | `#FFFFFF` | Inputs |
 | field-line | `#7D8A85` | Input and chip borders (3:1 against the panel) |
 | err-bg / err-line / err-fg | `#FDF1EF` / `#D9988C` / `#8A2416` | Error notice |
-| accent | `#17785A` | Otto green: the send button, the selected type, the pinned element and focus rings. White text on it |
+| accent | `#17785A` | Otto green: the send button, the pinned element and focus rings. White text on it |
 
 A unit test checks every palette pair, and Otto green as a fill, as text and as a focus ring, against WCAG 2.2 AA.
 
@@ -42,8 +42,16 @@ A unit test checks every palette pair, and Otto green as a fill, as text and as 
 ## Components and states
 
 - **Launcher.** White pill with a light border and soft shadow: wordmark, divider, "Feedback". Its position (bottom right or left) comes from project settings; it can be hidden so the host opens Otto with `Otto.open()`.
-- **Panel** (368 px; a bottom sheet under 640 px). Header band with the wordmark, question, optional type chips, message, screenshot thumbnail, "Point at it", the "Otto also sends" box with "See exactly what is sent", send. No email field: Otto never writes back to the person (decided 2026-12-23).
-- **States.** Compose, field error, picking, sending, sent, send error (words kept, "Try again"), API unreachable (works with defaults). Every control has hover and focus-visible states.
+- **Panel** (368 px; a bottom sheet under 640 px). Kept to the essentials (decided 2026-12-23):
+  - Header: the wordmark, "Your feedback" once this person has sent something, and close.
+  - The message box, with "What's going on?" as its placeholder and label. Ctrl/⌘ + Enter sends.
+  - The screenshot, taken automatically, with × to remove it, and "Point at it" as an icon button.
+  - One line, "Also sends …", with "See what's sent" to open the full list and the "never" promise.
+  - Send.
+  - No type buttons (the AI works it out; the site can still pass `Otto.open({ type })`) and no email field (Otto never writes back to the person).
+- **Sent.** "Sent. Thanks for telling us." with the reference. It closes itself after 6 s, unless the pointer is over the panel or the person has used the keyboard there; no Done button.
+- **Your feedback.** What this person sent from this browser: their words, the reference and when. Stored in the browser only (20 items, 180 days), separately for each signed-in user. No status: Otto never says when something is fixed.
+- **States.** Compose, field error, picking, sending, sent, your feedback, send error (words kept, "Try again"), API unreachable (works with defaults). Every control has hover and focus-visible states.
 - **Mobile.** Bottom sheet with backdrop, 44 px touch targets, 16 px inputs (no iOS zoom).
 
 ## Motion

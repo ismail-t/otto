@@ -27,11 +27,8 @@ test('report a bug with context, a screenshot and a pinned element (C-01, C-03 t
   await expect(panel(page)).toContainText('1 failed request');
   await expect(panel(page)).toContainText('2 console errors');
 
-  await panel(page).getByRole('button', { name: 'Bug' }).click();
-  await expect(panel(page).getByRole('button', { name: 'Bug' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  // No type buttons: the AI works out whether it's a bug, an idea or a question.
+  await expect(panel(page).getByRole('button', { name: 'Bug' })).toHaveCount(0);
   await message(page).fill('Export CSV does nothing when the EMEA filter is on.');
 
   // Point at it: the page must not see the click.
@@ -43,7 +40,7 @@ test('report a bug with context, a screenshot and a pinned element (C-01, C-03 t
   await expect(panel(page).getByText('Export CSV button')).toBeVisible();
   await expect(panel(page).getByRole('button', { name: 'Remove pinned element' })).toBeFocused();
 
-  await panel(page).getByRole('button', { name: 'See exactly what is sent' }).click();
+  await panel(page).getByRole('button', { name: "See what's sent" }).click();
   await expect(panel(page).locator('#otto-details')).toContainText(
     'Request: GET /api/export?region=&token= · 500',
   );
@@ -63,7 +60,7 @@ test('report a bug with context, a screenshot and a pinned element (C-01, C-03 t
   await expect(panel(page)).not.toContainText('Fixed');
 
   const stored = await latest(request);
-  expect(stored.submission).toMatchObject({ ref, type: 'bug', source: 'manual' });
+  expect(stored.submission).toMatchObject({ ref, source: 'manual' });
   expect(stored.evidence.element).toMatchObject({
     selector: '#export',
     tagName: 'button',
@@ -104,8 +101,9 @@ test('an identified user is recorded with their details (C-08, W-09)', async ({
     );
     window.Otto.setContext({ workspace: 'emea', beta: true });
   });
-  await openPanel(page);
-  await panel(page).getByRole('button', { name: 'Idea' }).click();
+  // The site can still say what kind of feedback it is.
+  await page.evaluate(() => window.Otto.open({ type: 'idea' }));
+  await expect(message(page)).toBeFocused();
   await message(page).fill('Schedule this report to land every Monday.');
   await sendButton(page).click();
   await expect(panel(page).getByRole('heading', { name: /Sent/ })).toBeVisible();

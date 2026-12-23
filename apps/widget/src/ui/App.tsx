@@ -10,10 +10,11 @@ import {
 } from '@otto/types';
 import type { TargetedEvent, TargetedKeyboardEvent } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { Buffers, Core, OpenOptions, PromptToast } from '../core/types';
+import type { Buffers, Core, Identity, OpenOptions, PromptToast } from '../core/types';
 import { ApiFailure, askFollowups, submit, uploadScreenshot } from './api';
 import { describeElement, type Pinned } from './element';
 import { collectEnv } from './env';
+import { ago, remember, sentBy } from './history';
 import { AlertIcon, CloseIcon, Mark, PinnedIcon, TargetIcon } from './icons';
 import { startPicking } from './picker';
 import { takeScreenshot } from './screenshot';
@@ -30,8 +31,13 @@ export interface Bridge {
 /** How long an unanswered prompt stays before it quietly goes (counts as ignored). */
 const TOAST_MS = 20_000;
 const TOAST_WIDTH = 300;
+/** The confirmation closes itself after this, unless the person is using the panel. */
+const SENT_MS = 6000;
 
 type Step = 'compose' | 'picking' | 'sending' | 'sent';
+
+/** Whose list "Your feedback" shows: the signed-in user, else this browser. */
+const whoFor = (id: Identity) => (id.user ? `user:${id.user.id}` : `anon:${id.anonymousId}`);
 type Shot = { status: 'taking' } | { status: 'ready'; blob: Blob; url: string } | null;
 
 const FOCUSABLE = 'button,input,textarea,[href],[tabindex]:not([tabindex="-1"])';
@@ -127,6 +133,8 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
   const [error, setError] = useState<StringKey | null>(null);
   const [invalid, setInvalid] = useState<{ text?: boolean }>({});
   const [receipt, setReceipt] = useState<SubmissionReceipt | null>(null);
+  /** "Your feedback": the list of what they sent from this device. */
+  const [listing, setListing] = useState(false);
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   /** P-07: questions from the AI, shown once before sending. */
   const [questions, setQuestions] = useState<string[]>([]);
@@ -148,9 +156,12 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
   const unpinButton = useRef<HTMLButtonElement>(null);
   const sentHeading = useRef<HTMLHeadingElement>(null);
   const pickCancel = useRef<HTMLButtonElement>(null);
-  const focusNext = useRef<'text' | 'unpin' | 'point' | 'sent' | 'cancel' | 'followup' | null>(
-    null,
-  );
+  const focusNext = useRef<
+    'text' | 'unpin' | 'point' | 'sent' | 'cancel' | 'followup' | 'list' | null
+  >(null);
+  const listHeading = useRef<HTMLHeadingElement>(null);
+  /** Set once the person uses the keyboard on the confirmation, so it stays until they close it. */
+  const engaged = useRef(false);
 
   const act =
     <A extends unknown[]>(where: string, fn: (...args: A) => void) =>
@@ -224,6 +235,7 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
     stopPicking.current?.();
     stopPicking.current = null;
     setOpen(false);
+    setListing(false);
     if (step === 'picking') setStep('compose');
     if (step === 'sent') reset();
     clearShot();
@@ -270,6 +282,7 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
       sent: sentHeading.current,
       cancel: pickCancel.current,
       followup: firstAnswer.current,
+      list: listHeading.current,
     }[which];
     if (el) {
       el.focus();
@@ -313,6 +326,35 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
   });
 
   useEffect(() => () => stopPicking.current?.(), []);
+
+  // The confirmation closes itself, unless the pointer is over the panel or the
+  // person has used the keyboard in it since; then it waits for them to close it.
+  const closeLater = useRef(closePanel);
+  closeLater.current = closePanel;
+  useEffect(() => {
+    if (!open || step !== 'sent') return;
+    engaged.current = false;
+    const timer = setTimeout(() => {
+      if (!engaged.current && !panel.current?.matches(':hover')) closeLater.current();
+    }, SENT_MS);
+    return () => clearTimeout(timer);
+  }, [open, step]);
+
+  const mine = useMemo(
+    () => (open ? sentBy(core.projectKey, whoFor(core.identity())) : []),
+    // Read again when the panel opens and after each send.
+    [open, receipt, core],
+  );
+
+  const showList = act('ui.list', () => {
+    engaged.current = true;
+    setListing(true);
+    focusNext.current = 'list';
+  });
+  const hideList = act('ui.list.back', () => {
+    setListing(false);
+    focusNext.current = step === 'sent' ? 'sent' : 'text';
+  });
 
   // An unanswered prompt goes away by itself; no outcome means "ignored".
   useEffect(() => {
@@ -405,6 +447,7 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
         ...(followups.length ? { followups } : {}),
       });
       setReceipt(result);
+      remember(core.projectKey, { ref: result.ref, text: body, at: Date.now(), who: whoFor(id) });
       setStep('sent');
       clearShot();
       focusNext.current = 'sent';
@@ -446,6 +489,7 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
 
   // W-07: keep Tab inside the dialog; Escape closes it.
   const onPanelKey = act('ui.keys', (event: TargetedKeyboardEvent<HTMLElement>) => {
+    engaged.current = true;
     if (event.key === 'Escape') {
       event.preventDefault();
       closePanel();
@@ -606,6 +650,15 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
           <header class="flex shrink-0 items-center gap-2.5 border-b border-line bg-panel py-2.5 pr-2.5 pl-4 text-fg">
             <Mark />
             <span class="flex-1" />
+            {mine.length > 0 && !listing && (
+              <button
+                type="button"
+                onClick={showList}
+                class={`rounded-md px-2 text-sm text-muted hover:bg-tint hover:text-fg ${mobile ? 'min-h-11' : 'min-h-8'}`}
+              >
+                {t('yourFeedback')}
+              </button>
+            )}
             <button
               type="button"
               onClick={act('ui.close', closePanel)}
@@ -617,27 +670,44 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
           </header>
 
           <div class="min-h-0 overflow-y-auto">
-            {step === 'sent' && receipt ? (
-              <div class="flex flex-col gap-3.5 px-4 pt-5 pb-4">
+            {listing ? (
+              <div class="flex flex-col gap-3 px-4 pt-4 pb-4">
                 <div>
-                  <h2 ref={sentHeading} tabIndex={-1} class="text-lg font-strong outline-none">
-                    {t('sentTitle')}
+                  <h2 ref={listHeading} tabIndex={-1} class="text-lg font-strong outline-none">
+                    {t('yourFeedback')}
                   </h2>
-                  <p class="mt-1 text-muted">
-                    {t('sentRef')}{' '}
-                    <strong class="font-strong tracking-[0.02em] text-fg tabular-nums">
-                      {receipt.ref}
-                    </strong>
-                  </p>
+                  <p class="mt-0.5 text-sm text-muted">{t('yourFeedbackHint')}</p>
                 </div>
-                <p class="text-muted">{t('sentNext')}</p>
+                <ul class="flex flex-col divide-y divide-line">
+                  {mine.map((item) => (
+                    <li key={item.ref} class="py-2.5 first:pt-0">
+                      <p class="line-clamp-3 break-words whitespace-pre-line">{item.text}</p>
+                      <p class="mt-1 text-xs text-muted tabular-nums">
+                        {item.ref} · {ago(item.at)}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
                 <button
                   type="button"
-                  onClick={act('ui.done', closePanel)}
-                  class="rounded-lg border border-field-line py-2.5 font-semibold hover:bg-tint"
+                  onClick={hideList}
+                  class="self-start rounded-md px-1 text-sm text-fg underline underline-offset-[3px] min-h-9"
                 >
-                  {t('done')}
+                  {t('back')}
                 </button>
+              </div>
+            ) : step === 'sent' && receipt ? (
+              <div class="px-4 pt-5 pb-5">
+                <h2 ref={sentHeading} tabIndex={-1} class="text-lg font-strong outline-none">
+                  {t('sentTitle')}
+                </h2>
+                <p class="mt-1 text-muted">
+                  {t('sentNext')} {t('sentRef')}{' '}
+                  <strong class="font-strong tracking-[0.02em] text-fg tabular-nums">
+                    {receipt.ref}
+                  </strong>
+                  .
+                </p>
               </div>
             ) : questions.length ? (
               <form class="flex flex-col gap-3.5 p-4" noValidate onSubmit={onSubmit}>
@@ -688,37 +758,22 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
               </form>
             ) : (
               <form class="flex flex-col gap-3.5 p-4" noValidate onSubmit={onSubmit}>
-                <label for="otto-text" class="text-lg font-strong">
-                  {t('question')}
-                </label>
-                <fieldset class="-mt-1 flex min-w-0 flex-wrap gap-1.5">
-                  <legend class="o-sr">{t('typeGroup')}</legend>
-                  {FEEDBACK_TYPES.map((id) => {
-                    const on = type === id;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={act('ui.type', () => setType(on ? undefined : id))}
-                        class={`rounded-full border px-3 text-sm ${mobile ? 'min-h-9' : 'min-h-7'} ${
-                          on
-                            ? 'border-accent bg-[color-mix(in_srgb,var(--o-accent)_12%,transparent)] font-strong text-accent-text'
-                            : 'border-field-line hover:bg-tint'
-                        }`}
-                      >
-                        {t(`type_${id}`)}
-                      </button>
-                    );
-                  })}
-                </fieldset>
                 <textarea
                   id="otto-text"
                   ref={textArea}
                   rows={4}
                   maxLength={5000}
                   value={text}
+                  placeholder={t('question')}
+                  aria-label={t('question')}
                   onInput={(e) => setText(e.currentTarget.value)}
+                  onKeyDown={(e) => {
+                    // Ctrl or Cmd + Enter sends.
+                    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                      e.preventDefault();
+                      send().catch((err: unknown) => core.report('ui.submit', err));
+                    }
+                  }}
                   aria-invalid={invalid.text || undefined}
                   aria-describedby={invalid.text ? 'otto-text-error' : undefined}
                   class={`o-field min-h-[92px] w-full resize-y rounded-lg border bg-field px-3 py-2.5 ${
@@ -777,30 +832,33 @@ export function App({ core, bridge }: { core: Core; bridge: Bridge }) {
                       ref={pointButton}
                       type="button"
                       onClick={startPick}
-                      class="flex h-11 items-center gap-2 rounded-lg border border-dashed border-field-line px-3 text-sm hover:bg-tint"
+                      aria-label={t('pointAtIt')}
+                      title={t('pointAtIt')}
+                      class="grid size-11 place-items-center rounded-lg border border-dashed border-field-line text-muted hover:bg-tint hover:text-fg"
                     >
                       <TargetIcon />
-                      {t('pointAtIt')}
                     </button>
                   )}
                 </div>
 
-                <div class="rounded-lg bg-tint px-3 py-2.5 text-sm text-muted">
-                  <p class="text-fg">{t('alsoSends', { items: joinList([...new Set(items)]) })}</p>
-                  <p class="mt-1">{t('never')}</p>
-                  <button
-                    type="button"
-                    aria-expanded={details}
-                    aria-controls="otto-details"
-                    onClick={act('ui.details', () => setDetails(!details))}
-                    class="mt-1.5 text-fg underline underline-offset-[3px]"
-                  >
-                    {details ? t('hideDetails') : t('seeDetails')}
-                  </button>
+                <div class="text-sm text-muted">
+                  <p>
+                    {t('alsoSends', { items: joinList([...new Set(items)]) })}{' '}
+                    <button
+                      type="button"
+                      aria-expanded={details}
+                      aria-controls="otto-details"
+                      onClick={act('ui.details', () => setDetails(!details))}
+                      class="text-fg underline underline-offset-[3px]"
+                    >
+                      {details ? t('hideDetails') : t('seeDetails')}
+                    </button>
+                  </p>
+                  {details && <p class="mt-1.5">{t('never')}</p>}
                   {details && ev && (
                     <ul
                       id="otto-details"
-                      class="mt-2 flex flex-col gap-1 text-xs break-words tabular-nums"
+                      class="mt-2 flex flex-col gap-1 rounded-lg bg-tint px-3 py-2.5 text-xs break-words tabular-nums"
                     >
                       {detailLines(
                         t,

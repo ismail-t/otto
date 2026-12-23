@@ -46,10 +46,10 @@ test('host CSS cannot reach the widget, and the widget leaves the page alone (W-
   // The page has `[role="dialog"] { display: none !important }`; ours still shows.
   await openPanel(page);
   const text = await panel(page).evaluate((el) => {
-    const s = getComputedStyle(el.querySelector('label') as Element);
+    const s = getComputedStyle(el.querySelector('textarea') as Element);
     return { size: s.fontSize, spacing: s.letterSpacing };
   });
-  expect(text).toEqual({ size: '17px', spacing: 'normal' });
+  expect(text).toEqual({ size: '14px', spacing: 'normal' });
 
   const after = await pageButton.evaluate(
     (el) => getComputedStyle(el).cssText || JSON.stringify(getComputedStyle(el)),
